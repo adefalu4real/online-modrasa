@@ -1,0 +1,109 @@
+
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Menu, X, BookOpen } from "lucide-react";
+
+const links = [
+  { name: "Home", href: "/" },
+  { name: "About Us", href: "/about" },
+  { name: "Our Courses", href: "/courses" },
+  { name: "How It Works", href: "/how-it-works" },
+  { name: "Contact", href: "/contact" },
+];
+
+export default function Navbar() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-50 bg-white shadow-sm">
+      <nav className="container flex min-h-[78px] items-center justify-between gap-5">
+        <Link href="/" className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#064E3B] text-white">
+            <BookOpen size={24} />
+          </span>
+
+          <span>
+            <span className="block text-xl font-bold text-[#064E3B]">
+              Online Madrasah
+            </span>
+            <span className="text-[10px] uppercase tracking-[2px] text-[#C5A45D]">
+              Learn • Grow • Practice
+            </span>
+          </span>
+        </Link>
+
+        <div className="hidden items-center gap-6 lg:flex">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="text-sm font-medium text-[#252A27] transition hover:text-[#0B6B50]"
+            >
+              {link.name}
+            </Link>
+          ))}
+        </div>
+
+        <div className="hidden items-center gap-3 lg:flex">
+          <Link
+            href="/login"
+            className="text-sm font-bold text-[#064E3B] hover:text-[#0B6B50]"
+          >
+            Login
+          </Link>
+
+          <Link href="/register" className="primary-btn">
+            Register Now
+          </Link>
+        </div>
+
+        <button
+          type="button"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="rounded-lg p-2 text-[#064E3B] hover:bg-[#edf5ef] lg:hidden"
+        >
+          {open ? <X size={26} /> : <Menu size={26} />}
+        </button>
+      </nav>
+
+      {open && (
+        <div className="border-t border-gray-100 bg-white px-6 py-5 shadow-lg lg:hidden">
+          <div className="container flex flex-col gap-5">
+            {links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setOpen(false)}
+                className="font-medium text-[#252A27] hover:text-[#0B6B50]"
+              >
+                {link.name}
+              </Link>
+            ))}
+
+            <hr className="border-gray-100" />
+
+            <Link
+              href="/login"
+              onClick={() => setOpen(false)}
+              className="font-bold text-[#064E3B]"
+            >
+              Login
+            </Link>
+
+            <Link
+              href="/register"
+              onClick={() => setOpen(false)}
+              className="primary-btn"
+            >
+              Register Now
+            </Link>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
