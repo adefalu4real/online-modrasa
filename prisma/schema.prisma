@@ -1,0 +1,51 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum LecturerGender {
+  MALE
+  FEMALE
+  NO_PREFERENCE
+}
+
+enum StudentStatus {
+  TRIAL
+  ACTIVE
+  PAUSED
+}
+
+enum FeeStatus {
+  PAID
+  DUE
+  OVERDUE
+}
+
+model Student {
+  id             String         @id @default(uuid()) @db.Uuid
+  /// Links to Supabase Auth (`auth.users.id`). Nullable until the student's auth account is linked.
+  authUserId     String?        @unique @db.Uuid
+  fullName       String
+  email          String         @unique
+  phone          String
+  guardianName   String
+  guardianPhone  String
+  guardianEmail  String?
+  course         String
+  lecturerGender LecturerGender @default(NO_PREFERENCE)
+  notes          String?
+  status         StudentStatus  @default(TRIAL)
+  feeStatus      FeeStatus      @default(DUE)
+  attendance     String         @default("—")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([course])
+  @@index([status])
+  @@map("students")
+}

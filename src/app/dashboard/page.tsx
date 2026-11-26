@@ -2,6 +2,7 @@ import EnrolmentChart from "@/components/dashboard/EnrolmentChart";
 import ScheduleList from "@/components/dashboard/ScheduleList";
 import { Card, PageHead, Pill } from "@/components/dashboard/ui";
 import { courseName, courses, initialStudents } from "@/components/dashboard/data";
+import { CurrentDate } from "@/components/dashboard/CurrentDate";
 
 export const metadata = { title: "Overview · Online Madrasah" };
 
@@ -15,7 +16,7 @@ export default function Overview() {
   const due = initialStudents.filter((s) => s.fee !== "paid");
   return (
     <>
-      <PageHead title="Assalamu alaikum, Admin" sub={new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} />
+      <PageHead title="Assalamu alaikum, Admin" sub={<CurrentDate />} />
       <div className="mb-4 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {stats.map((s) => (
           <Card key={s.label}>
@@ -27,7 +28,7 @@ export default function Overview() {
       </div>
       <div className="grid gap-3.5 lg:grid-cols-[1.5fr_1fr]">
         <Card title="New enrolments by month"><EnrolmentChart /></Card>
-        <Card title="Today’s classes"><ScheduleList /></Card>
+        <Card title="Today's classes"><ScheduleList /></Card>
         <Card title="Fees needing attention" className="lg:col-span-2">
           <ul className="text-sm">
             {due.map((s) => (

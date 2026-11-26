@@ -1,8 +1,16 @@
+"use client";
 
 import Link from "next/link";
+import { useState, useEffect } from "react";
 import { BookOpen, Mail, MapPin } from "lucide-react";
 
 export default function Footer() {
+  const [year, setYear] = useState(0);
+
+  useEffect(() => {
+    setYear(new Date().getFullYear());
+  }, []);
+
   return (
     <footer className="footer">
       <div className="container">
@@ -56,8 +64,7 @@ export default function Footer() {
 
         <div className="footer-bottom flex flex-wrap justify-between gap-3">
           <span>
-            
-            {"©"}  { new Date().getFullYear()} Online Madrasah.
+            {"©"} {year} Online Madrasah.
             All rights reserved.
           </span>
 

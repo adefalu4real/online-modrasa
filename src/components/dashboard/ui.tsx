@@ -18,7 +18,7 @@ export function Pill({ value }: { value: string }) {
   return <span className={`rounded-full bg-[#eaf1ee] px-2.5 py-0.5 text-xs font-semibold dark:bg-[#1b2d2b] ${tone[value] ?? ""}`}>{value}</span>;
 }
 
-export function PageHead({ title, sub, action }: { title: string; sub: string; action?: ReactNode }) {
+export function PageHead({ title, sub, action }: { title: string; sub: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
