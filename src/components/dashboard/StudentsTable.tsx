@@ -1,12 +1,15 @@
+
 "use client";
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useState, type FormEvent } from "react";
 import { Card, PageHead, Pill } from "./ui";
-import { courseName, courses, initialStudents, type Student } from "./data";
+import { courseName, courses } from "./data";
 import { Mars, Venus, User } from "lucide-react";
 
-const input = "min-w-0 rounded-md border border-[#dfe4e0] bg-white px-2.5 py-2 dark:border-[#26373a] dark:bg-[#152220]";
+const input =
+  "min-w-0 rounded-md border border-[#dfe4e0] bg-white px-2.5 py-2 dark:border-[#26373a] dark:bg-[#152220]";
 
-type RegisteredStudent = {
+type Student = {
   id: string;
   fullName: string;
   email: string;
@@ -14,135 +17,513 @@ type RegisteredStudent = {
   guardianName: string;
   guardianPhone: string;
   course: string;
-  courseName: string;
   lecturerGender: "male" | "female" | "no-preference";
-  notes: string;
-  status: "trial";
-  fee: "due";
+  status: "active" | "trial" | "paused";
+  fee: "paid" | "due" | "overdue";
   attendance: string;
+  notes: string | null;
   registeredAt: string;
 };
 
-type DisplayStudent = (
-  | (RegisteredStudent & { name: string; att: string; i: string })
-  | (Student & { i: number })
-);
-
-function isRegisteredStudent(s: DisplayStudent): s is RegisteredStudent & { name: string; att: string; i: string } {
-  return "lecturerGender" in s;
+function formatStudent(record: any): Student {
+  return {
+    id: record.id,
+    fullName: record.fullName,
+    email: record.email,
+    phone: record.phone,
+    guardianName: record.guardianName,
+    guardianPhone: record.guardianPhone,
+    course: record.course,
+    lecturerGender: record.lecturerGender
+      .toLowerCase()
+      .replace("_", "-") as Student["lecturerGender"],
+    status: record.status.toLowerCase() as Student["status"],
+    fee: record.feeStatus.toLowerCase() as Student["fee"],
+    attendance: record.attendance,
+    notes: record.notes,
+    registeredAt: record.createdAt,
+  };
 }
 
 export default function StudentsTable() {
-  const [students, setStudents] = useState<Student[]>(initialStudents);
-  const [registeredStudents, setRegisteredStudents] = useState<RegisteredStudent[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [q, setQ] = useState("");
   const [course, setCourse] = useState("");
   const [msg, setMsg] = useState("");
-  const dlg = useRef<HTMLDialogElement>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [dialogOpen, setDialogOpen] = useState(false);
 
+  // Fetch students from the database
   useEffect(() => {
-    const stored = JSON.parse(localStorage.getItem("studentRegistrations") || "[]");
-    setRegisteredStudents(stored);
-  }, []);
+    let cancelled = false;
 
-  const say = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 2200); };
+    async function loadStudents() {
+      setLoading(true);
+      setError("");
 
-  const allStudents: DisplayStudent[] = [
-    ...registeredStudents.map((r, idx) => ({
-      ...r,
-      name: r.fullName,
-      att: r.attendance,
-      i: `reg-${idx}`,
-    })),
-    ...students.map((s, i) => ({ ...s, i })),
-  ];
+      try {
+        const response = await fetch("/api/students", {
+          cache: "no-store",
+        });
 
-  const shown = allStudents
-    .filter((s) => s.name.toLowerCase().includes(q.toLowerCase()) && (!course || s.course === course));
+        const data = await response.json();
 
-  function add(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    setStudents([{ name: String(f.get("name")).trim(), course: String(f.get("course")), status: "trial", fee: "due", att: "—" }, ...students]);
-    e.currentTarget.reset();
-    dlg.current?.close();
-    say("Student added");
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to load students.");
+        }
+
+        if (!cancelled) {
+          setStudents(data.map(formatStudent));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Something went wrong."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadStudents();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
+
+  function say(message: string) {
+    setMsg(message);
+    window.setTimeout(() => setMsg(""), 2500);
   }
-  const toggle = (i: number) =>
-    setStudents(students.map((s, n) => (n === i ? { ...s, status: s.status === "paused" ? "active" : "paused" } : s)));
+
+  // Add student to the database
+  async function addStudent(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    const formElement = e.currentTarget;
+    setSaving(true);
+
+    const form = new FormData(formElement);
+
+    const payload = {
+      fullName: String(form.get("fullName")).trim(),
+      email: String(form.get("email")).trim(),
+      phone: String(form.get("phone")).trim(),
+      guardianName: String(form.get("guardianName")).trim(),
+      guardianPhone: String(form.get("guardianPhone")).trim(),
+      course: String(form.get("course")),
+      lecturerGender: String(form.get("lecturerGender")),
+      notes: String(form.get("notes") || "").trim(),
+    };
+
+    try {
+      const response = await fetch("/api/students", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not add student.");
+      }
+
+      formElement.reset();
+      setDialogOpen(false);
+      setRefresh((value) => value + 1);
+      say("Student added successfully.");
+    } catch (err) {
+      say(
+        err instanceof Error
+          ? err.message
+          : "Could not add student."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Pause or resume a student
+  async function toggleStudent(student: Student) {
+    const newStatus =
+      student.status === "paused" ? "ACTIVE" : "PAUSED";
+
+    try {
+      const response = await fetch("/api/students", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: student.id,
+          status: newStatus,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not update student.");
+      }
+
+      setRefresh((value) => value + 1);
+
+      say(
+        `${student.fullName} ${
+          newStatus === "PAUSED" ? "paused" : "resumed"
+        }.`
+      );
+    } catch (err) {
+      say(
+        err instanceof Error
+          ? err.message
+          : "Could not update student."
+      );
+    }
+  }
+
+  // Remove student from the database
+  async function removeStudent(student: Student) {
+    const confirmed = window.confirm(
+      `Are you sure you want to remove ${student.fullName}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch("/api/students", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: student.id,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not remove student.");
+      }
+
+      setRefresh((value) => value + 1);
+      say(`${student.fullName} removed.`);
+    } catch (err) {
+      say(
+        err instanceof Error
+          ? err.message
+          : "Could not remove student."
+      );
+    }
+  }
+
+  // Search and course filtering
+  const shown = students.filter(
+    (student) =>
+      student.fullName.toLowerCase().includes(q.toLowerCase()) &&
+      (!course || student.course === course)
+  );
 
   return (
     <>
-      <PageHead title="Students" sub={`${allStudents.length} students on record`}
-        action={<button onClick={() => dlg.current?.showModal()} className="rounded-md bg-[#b8892b] px-4 py-2 font-semibold text-white">Add student</button>} />
+      <PageHead
+        title="Students"
+        sub={`${students.length} students on record`}
+        action={
+          <button
+            onClick={() => setDialogOpen(true)}
+            className="rounded-md bg-[#b8892b] px-4 py-2 font-semibold text-white"
+          >
+            Add student
+          </button>
+        }
+      />
+
       <Card>
         <div className="mb-3 flex flex-wrap gap-2.5">
-          <input className={`${input} min-w-44 flex-1`} type="search" placeholder="Search by name" aria-label="Search students" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select className={input} aria-label="Filter by course" value={course} onChange={(e) => setCourse(e.target.value)}>
+          <input
+            className={`${input} min-w-44 flex-1`}
+            type="search"
+            placeholder="Search by name"
+            aria-label="Search students"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+
+          <select
+            className={input}
+            aria-label="Filter by course"
+            value={course}
+            onChange={(e) => setCourse(e.target.value)}
+          >
             <option value="">All courses</option>
-            {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
           </select>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full whitespace-nowrap text-sm">
-            <thead className="text-left text-[#5d6a66] dark:text-[#93a39e]">
-              <tr>{["Name", "Course", "Lecturer Pref.", "Status", "Fees", "Attendance", ""].map((h) => <th key={h} className="border-b border-[#dfe4e0] p-2.5 font-semibold dark:border-[#26373a]">{h}</th>)}</tr>
-            </thead>
-            <tbody>
-              {shown.length === 0 && <tr><td colSpan={7} className="p-2.5">No students match. Clear the search or pick another course.</td></tr>}
-              {shown.map((s) => (
-                <tr key={s.i} className="border-b border-[#dfe4e0] last:border-0 dark:border-[#26373a]">
-                  <td className="p-2.5">{s.name}</td>
-                  <td className="p-2.5">{courseName(s.course)}</td>
-                  <td className="p-2.5">
-                    {isRegisteredStudent(s) ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#edf5ef] px-2.5 py-0.5 text-xs font-semibold text-[#064E3B] dark:bg-[#1b2d2b] dark:text-emerald-400">
-                        {s.lecturerGender === "male" && <Mars className="w-3 h-3" />}
-                        {s.lecturerGender === "female" && <Venus className="w-3 h-3" />}
-                        {s.lecturerGender === "no-preference" && <User className="w-3 h-3 text-gray-500" />}
-                        {s.lecturerGender.charAt(0).toUpperCase() + s.lecturerGender.slice(1).replace("-", " ")}
-                      </span>
-                    ) : (
-                      <span className="text-gray-400">—</span>
-                    )}
-                  </td>
-                  <td className="p-2.5"><Pill value={s.status} /></td>
-                  <td className="p-2.5"><Pill value={s.fee} /></td>
-                  <td className="p-2.5">{s.att}</td>
-                  <td className="space-x-3 p-2.5">
-                    {isRegisteredStudent(s) ? (
-                      <>
-                        <button onClick={() => { const idx = parseInt(s.i.replace("reg-", "")); setRegisteredStudents(prev => { const next = prev.filter((_, n) => n !== idx); localStorage.setItem("studentRegistrations", JSON.stringify(next)); return next; }); say(`${s.name} removed`); }} className="font-semibold text-red-700 dark:text-red-400">Remove</button>
-                      </>
-                    ) : (
-                      <>
-                        <button onClick={() => toggle(s.i)} className="font-semibold text-[#b8892b]">{s.status === "paused" ? "Resume" : "Pause"}</button>
-                        <button onClick={() => { setStudents(students.filter((_, n) => n !== s.i)); say(`${s.name} removed`); }} className="font-semibold text-red-700 dark:text-red-400">Remove</button>
-                      </>
-                    )}
-                  </td>
+
+        {loading ? (
+          <p className="p-4 text-sm text-gray-500">
+            Loading students...
+          </p>
+        ) : error ? (
+          <div className="p-4 text-sm text-red-600">
+            {error}
+
+            <button
+              onClick={() => setRefresh((value) => value + 1)}
+              className="ml-2 font-semibold underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full whitespace-nowrap text-sm">
+              <thead className="text-left text-[#5d6a66] dark:text-[#93a39e]">
+                <tr>
+                  {[
+                    "Name",
+                    "Course",
+                    "Lecturer Pref.",
+                    "Status",
+                    "Fees",
+                    "Attendance",
+                    "",
+                  ].map((heading) => (
+                    <th
+                      key={heading}
+                      className="border-b border-[#dfe4e0] p-2.5 font-semibold dark:border-[#26373a]"
+                    >
+                      {heading}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+
+              <tbody>
+                {shown.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="p-2.5">
+                      {students.length === 0
+                        ? "No students have registered yet."
+                        : "No students match. Clear the search or pick another course."}
+                    </td>
+                  </tr>
+                )}
+
+                {shown.map((student) => (
+                  <tr
+                    key={student.id}
+                    className="border-b border-[#dfe4e0] last:border-0 dark:border-[#26373a]"
+                  >
+                    <td className="p-2.5">
+                      {student.fullName}
+                    </td>
+
+                    <td className="p-2.5">
+                      {courseName(student.course)}
+                    </td>
+
+                    <td className="p-2.5">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#edf5ef] px-2.5 py-0.5 text-xs font-semibold text-[#064E3B] dark:bg-[#1b2d2b] dark:text-emerald-400">
+                        {student.lecturerGender === "male" && (
+                          <Mars className="h-3 w-3" />
+                        )}
+
+                        {student.lecturerGender === "female" && (
+                          <Venus className="h-3 w-3" />
+                        )}
+
+                        {student.lecturerGender === "no-preference" && (
+                          <User className="h-3 w-3 text-gray-500" />
+                        )}
+
+                        {student.lecturerGender
+                          .replace("-", " ")
+                          .replace(/\b\w/g, (letter) =>
+                            letter.toUpperCase()
+                          )}
+                      </span>
+                    </td>
+
+                    <td className="p-2.5">
+                      <Pill value={student.status} />
+                    </td>
+
+                    <td className="p-2.5">
+                      <Pill value={student.fee} />
+                    </td>
+
+                    <td className="p-2.5">
+                      {student.attendance}
+                    </td>
+
+                    <td className="space-x-3 p-2.5">
+                      <button
+                        onClick={() => toggleStudent(student)}
+                        className="font-semibold text-[#b8892b]"
+                      >
+                        {student.status === "paused"
+                          ? "Resume"
+                          : "Pause"}
+                      </button>
+
+                      <button
+                        onClick={() => removeStudent(student)}
+                        className="font-semibold text-red-700 dark:text-red-400"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
-      <dialog ref={dlg} className="m-auto w-[min(420px,92vw)] rounded-xl border border-[#dfe4e0] bg-white p-6 text-inherit backdrop:bg-black/45 dark:border-[#26373a] dark:bg-[#152220]">
-        <form onSubmit={add} className="space-y-3">
-          <h2 className="font-serif text-xl font-semibold">Add student</h2>
-          <label className="block text-sm font-medium">Full name<input name="name" required className={`${input} mt-1 w-full`} /></label>
-          <label className="block text-sm font-medium">Course
-            <select name="course" className={`${input} mt-1 w-full`}>{courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          </label>
-          <label className="block text-sm font-medium">Guardian email<input name="guardian" type="email" required className={`${input} mt-1 w-full`} /></label>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => dlg.current?.close()} className="rounded-md border border-[#dfe4e0] px-4 py-2 dark:border-[#26373a]">Cancel</button>
-            <button className="rounded-md bg-[#b8892b] px-4 py-2 font-semibold text-white">Add student</button>
-          </div>
-        </form>
-      </dialog>
-      <div role="status" className={`fixed bottom-5 left-1/2 -translate-x-1/2 rounded-md bg-[#17201e] px-4 py-2 text-white transition-opacity ${msg ? "opacity-100" : "opacity-0"}`}>{msg}</div>
+      {/* Add Student Dialog */}
+      {dialogOpen && (
+        <dialog
+          open
+          className="fixed inset-0 m-auto max-h-[90vh] w-[min(460px,92vw)] overflow-y-auto rounded-xl border border-[#dfe4e0] bg-white p-6 text-inherit shadow-xl backdrop:bg-black/45 dark:border-[#26373a] dark:bg-[#152220]"
+        >
+          <form onSubmit={addStudent} className="space-y-3">
+            <h2 className="font-serif text-xl font-semibold">
+              Add student
+            </h2>
+
+            <label className="block text-sm font-medium">
+              Full name
+              <input
+                name="fullName"
+                required
+                className={`${input} mt-1 w-full`}
+              />
+            </label>
+
+            <label className="block text-sm font-medium">
+              Student email
+              <input
+                name="email"
+                type="email"
+                required
+                className={`${input} mt-1 w-full`}
+              />
+            </label>
+
+            <label className="block text-sm font-medium">
+              Student phone
+              <input
+                name="phone"
+                required
+                className={`${input} mt-1 w-full`}
+              />
+            </label>
+
+            <label className="block text-sm font-medium">
+              Guardian name
+              <input
+                name="guardianName"
+                required
+                className={`${input} mt-1 w-full`}
+              />
+            </label>
+
+            <label className="block text-sm font-medium">
+              Guardian phone
+              <input
+                name="guardianPhone"
+                required
+                className={`${input} mt-1 w-full`}
+              />
+            </label>
+
+            <label className="block text-sm font-medium">
+              Course
+              <select
+                name="course"
+                required
+                className={`${input} mt-1 w-full`}
+              >
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-sm font-medium">
+              Lecturer preference
+              <select
+                name="lecturerGender"
+                className={`${input} mt-1 w-full`}
+              >
+                <option value="no-preference">No preference</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </label>
+
+            <label className="block text-sm font-medium">
+              Notes (optional)
+              <textarea
+                name="notes"
+                rows={2}
+                className={`${input} mt-1 w-full`}
+              />
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDialogOpen(false)}
+                className="rounded-md border border-[#dfe4e0] px-4 py-2 dark:border-[#26373a]"
+              >
+                Cancel
+              </button>
+
+              <button
+                disabled={saving}
+                className="rounded-md bg-[#b8892b] px-4 py-2 font-semibold text-white disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Add student"}
+              </button>
+            </div>
+          </form>
+        </dialog>
+      )}
+
+      <div
+        role="status"
+        className={`fixed bottom-5 left-1/2 -translate-x-1/2 rounded-md bg-[#17201e] px-4 py-2 text-white transition-opacity ${
+          msg
+            ? "opacity-100"
+            : "pointer-events-none opacity-0"
+        }`}
+      >
+        {msg}
+      </div>
     </>
   );
 }

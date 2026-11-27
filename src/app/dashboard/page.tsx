@@ -3,10 +3,12 @@ import ScheduleList from "@/components/dashboard/ScheduleList";
 import { Card, PageHead, Pill } from "@/components/dashboard/ui";
 import { courseName, courses, initialStudents } from "@/components/dashboard/data";
 import { CurrentDate } from "@/components/dashboard/CurrentDate";
+import { redirect } from "next/navigation";
+import { isAdmin } from "@/lib/auth/admin";
 
 export const metadata = { title: "Overview · Online Madrasah" };
 
-export default function Overview() {
+export default async function Overview() {
   const stats = [
     { label: "Active students", value: 42, note: "+9%" },
     { label: "Live courses", value: courses.length },
@@ -14,6 +16,9 @@ export default function Overview() {
     { label: "Attendance this week", value: "92%" },
   ];
   const due = initialStudents.filter((s) => s.fee !== "paid");
+  if (!(await isAdmin())) {
+  redirect("/signin");
+}
   return (
     <>
       <PageHead title="Assalamu alaikum, Admin" sub={<CurrentDate />} />

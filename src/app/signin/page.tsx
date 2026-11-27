@@ -1,0 +1,293 @@
+
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Eye,
+  EyeOff,
+  BookOpen,
+  Mail,
+  Lock,
+  ArrowRight,
+  Loader2,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+
+export default function SignInPage() {
+  const router = useRouter();
+  const supabase = createClient();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const inputClass =
+    "w-full rounded-xl border border-[#e4e5dc] bg-white py-3 pl-11 pr-4 text-sm text-[#26352d] outline-none transition focus:border-[#668c62] focus:ring-2 focus:ring-[#668c62]/10";
+
+  async function handleSignIn(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    setError("");
+    setMessage("");
+
+    if (!email.trim() || !password) {
+      setError("Please enter your email and password.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (error) {
+        if (error.message.toLowerCase().includes("email not confirmed")) {
+          setError("Please verify your email address before signing in.");
+        } else if (
+          error.message.toLowerCase().includes("invalid login credentials")
+        ) {
+          setError("Incorrect email or password.");
+        } else {
+          setError(error.message);
+        }
+
+        return;
+      }
+
+      if (!data.user) {
+        setError("Unable to sign in. Please try again.");
+        return;
+      }
+
+      setMessage("Sign-in successful. Redirecting...");
+
+      // Students should not be redirected to the admin dashboard.
+      router.push("/");
+      router.refresh();
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    setError("");
+    setMessage("");
+
+    if (!email.trim()) {
+      setError("Enter your email address first.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        {
+          redirectTo: `${window.location.origin}/auth/reset-password`,
+        }
+      );
+
+      if (error) {
+        setError(error.message);
+      } else {
+        setMessage("Password reset instructions have been sent to your email.");
+      }
+    } catch {
+      setError("Unable to send the reset email. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f7f8f2] px-4 py-10 sm:px-6">
+      <div className="mx-auto grid min-h-[650px] max-w-5xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-[#26352d]/5 lg:grid-cols-2">
+
+        {/* Left branding section */}
+        <section className="relative flex flex-col justify-between overflow-hidden bg-[#173e31] p-8 text-white sm:p-12">
+          <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" />
+          <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full border border-white/10" />
+
+          <Link href="/" className="relative flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d6b56d] text-[#173e31]">
+              <BookOpen size={26} />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">Online Madrasah</h1>
+              <p className="text-xs text-[#d6b56d]">
+                Learn. Grow. Understand.
+              </p>
+            </div>
+          </Link>
+
+          <div className="relative my-16">
+            <span className="mb-5 inline-block rounded-full border border-white/20 px-4 py-2 text-xs text-[#e6d19e]">
+              YOUR JOURNEY CONTINUES HERE
+            </span>
+
+            <h2 className="max-w-md text-4xl font-bold leading-tight sm:text-5xl">
+              Knowledge is a light that guides the heart.
+            </h2>
+
+            <p className="mt-6 max-w-sm text-sm leading-7 text-white/70">
+              Continue your Islamic learning journey with structured lessons,
+              dedicated tutors and a supportive learning environment.
+            </p>
+          </div>
+
+          <p className="relative text-xs text-white/50">
+            © {new Date().getFullYear()} Online Madrasah. All rights reserved.
+          </p>
+        </section>
+
+        {/* Sign-in form */}
+        <section className="flex items-center justify-center px-6 py-12 sm:px-12">
+          <div className="w-full max-w-md">
+            <div className="mb-9">
+              <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-[#a78642]">
+                Welcome Back
+              </p>
+
+              <h2 className="text-3xl font-bold text-[#26352d]">
+                Sign in to your account
+              </h2>
+
+              <p className="mt-3 text-sm leading-6 text-[#7c847c]">
+                Enter your account details to continue learning.
+              </p>
+            </div>
+
+            {error && (
+              <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {error}
+              </div>
+            )}
+
+            {message && (
+              <div className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                {message}
+              </div>
+            )}
+
+            <form onSubmit={handleSignIn} className="space-y-5">
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-[#34453a]">
+                  Email address
+                </label>
+
+                <div className="relative">
+                  <Mail
+                    size={18}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#89938a]"
+                  />
+
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email"
+                    autoComplete="email"
+                    className={inputClass}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="text-sm font-semibold text-[#34453a]">
+                    Password
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    disabled={loading}
+                    className="text-xs font-semibold text-[#668c62] hover:text-[#173e31]"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <Lock
+                    size={18}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#89938a]"
+                  />
+
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    className={`${inputClass} pr-12`}
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#89938a] hover:text-[#34453a]"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#24543e] px-5 py-4 text-sm font-bold text-white shadow-lg shadow-[#24543e]/15 transition hover:bg-[#173e31] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Please wait...
+                  </>
+                ) : (
+                  <>
+                    Sign In
+                    <ArrowRight size={18} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="my-8 flex items-center gap-4">
+              <div className="h-px flex-1 bg-[#e9ebe4]" />
+              <span className="text-xs text-[#a0a69e]">NEW STUDENT?</span>
+              <div className="h-px flex-1 bg-[#e9ebe4]" />
+            </div>
+
+            <p className="text-center text-sm text-[#7c847c]">
+              Don&apos;t  have an account?{" "}
+              <Link
+                href="/register"
+                className="font-bold text-[#668c62] hover:text-[#173e31]"
+              >
+                Create an account
+              </Link>
+            </p>
+
+            <p className="mt-8 text-center text-xs text-[#a0a69e]">
+              By signing in, you agree to use this platform responsibly.
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
 import {
@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { courses, courseName } from "@/components/dashboard/data";
+import { createClient } from "@/lib/supabase/client";
 
 type GenderPreference = "male" | "female" | "no-preference";
 
@@ -36,6 +37,7 @@ type FormData = {
   course: string;
   lecturerGender: GenderPreference;
   notes: string;
+  password: string;
 };
 
 const initialFormData: FormData = {
@@ -47,25 +49,107 @@ const initialFormData: FormData = {
   course: "",
   lecturerGender: "no-preference",
   notes: "",
+  password: "",
 };
 
 const inputClass =
   "w-full rounded-xl border border-[#e6e9e4] bg-[#fafbf9] py-3.5 pl-11 pr-4 text-sm text-[#173d30] outline-none transition-all placeholder:text-gray-400 hover:border-[#b9cbbd] focus:border-[#176344] focus:bg-white focus:ring-4 focus:ring-[#176344]/10";
 
+// FIELD COMPONENT - KEPT OUTSIDE REGISTERFORM
+type FieldProps = {
+  label: string;
+  name: keyof FormData;
+  placeholder: string;
+  icon: React.ElementType;
+  type?: string;
+  required?: boolean;
+  value: string;
+  error?: string;
+  onChange: (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >
+  ) => void;
+};
+
+function Field({
+  label,
+  name,
+  placeholder,
+  icon: Icon,
+  type = "text",
+  required = true,
+  value,
+  error,
+  onChange,
+}: FieldProps) {
+  return (
+    <div>
+      <label
+        htmlFor={name}
+        className="mb-2 block text-sm font-semibold text-[#344b40]"
+      >
+        {label}
+        {required && (
+          <span className="ml-1 text-red-500">*</span>
+        )}
+      </label>
+
+      <div className="relative">
+        <Icon
+          size={18}
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+        />
+
+        <input
+          id={name}
+          name={name}
+          type={type}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          required={required}
+          aria-invalid={!!error}
+          autoComplete={
+            name === "password"
+              ? "new-password"
+              : name === "email"
+                ? "email"
+                : name === "fullName"
+                  ? "name"
+                  : "off"
+          }
+          className={`${inputClass} ${
+            error
+              ? "border-red-400 focus:border-red-400"
+              : ""
+          }`}
+        />
+      </div>
+
+      {error && (
+        <p className="mt-1.5 text-xs text-red-500">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// MAIN REGISTRATION COMPONENT
 export default function RegisterForm() {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const preSelectedCourse = searchParams.get("course");
 
   const [formData, setFormData] =
     useState<FormData>(initialFormData);
 
-  const [errors, setErrors] = useState<
-    Record<string, string>
-  >({});
+  const [errors, setErrors] =
+    useState<Record<string, string>>({});
 
   const [submitted, setSubmitted] = useState(false);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -100,8 +184,9 @@ export default function RegisterForm() {
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
-    if (!formData.fullName.trim())
+    if (!formData.fullName.trim()) {
       newErrors.fullName = "Please enter your full name";
+    }
 
     if (!formData.email.trim()) {
       newErrors.email = "Email address is required";
@@ -111,17 +196,28 @@ export default function RegisterForm() {
       newErrors.email = "Enter a valid email address";
     }
 
-    if (!formData.phone.trim())
+    if (!formData.phone.trim()) {
       newErrors.phone = "Phone number is required";
+    }
 
-    if (!formData.course)
+    if (!formData.course) {
       newErrors.course = "Please select a course";
+    }
 
-    if (!formData.guardianName.trim())
+    if (!formData.guardianName.trim()) {
       newErrors.guardianName = "Guardian name is required";
+    }
 
-    if (!formData.guardianPhone.trim())
+    if (!formData.guardianPhone.trim()) {
       newErrors.guardianPhone = "Guardian phone is required";
+    }
+
+    if (!formData.password.trim()) {
+      newErrors.password = "Password is required";
+    } else if (formData.password.length < 8) {
+      newErrors.password =
+        "Password must be at least 8 characters";
+    }
 
     setErrors(newErrors);
 
@@ -138,37 +234,43 @@ export default function RegisterForm() {
     setIsSubmitting(true);
 
     try {
-      const registration = {
-        id: Date.now().toString(),
-        ...formData,
-        courseName: courseName(formData.course),
-        status: "trial",
-        fee: "due",
-        attendance: "—",
-        registeredAt: new Date().toISOString(),
-      };
+      const supabase = createClient();
 
-      const existingRegistrations = JSON.parse(
-        localStorage.getItem("studentRegistrations") || "[]"
-      );
+      const { error } = await supabase.auth.signUp({
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
 
-      existingRegistrations.unshift(registration);
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+            "/signin?registered=1"
+          )}`,
 
-      localStorage.setItem(
-        "studentRegistrations",
-        JSON.stringify(existingRegistrations)
-      );
+          data: {
+            fullName: formData.fullName.trim(),
+            phone: formData.phone.trim(),
+            guardianName: formData.guardianName.trim(),
+            guardianPhone: formData.guardianPhone.trim(),
+            course: formData.course,
+            lecturerGender: formData.lecturerGender,
+            notes: formData.notes.trim(),
+          },
+        },
+      });
+
+      if (error) {
+        throw error;
+      }
 
       setSubmitted(true);
-
-      setTimeout(() => {
-        router.push("/dashboard");
-      }, 2500);
     } catch (error) {
       console.error("Registration failed:", error);
+
       setErrors((prev) => ({
         ...prev,
-        form: "Unable to complete registration. Please try again.",
+        form:
+          error instanceof Error
+            ? error.message
+            : "Unable to complete registration. Please try again.",
       }));
     } finally {
       setIsSubmitting(false);
@@ -214,6 +316,7 @@ export default function RegisterForm() {
         <h2 className="text-lg font-bold text-[#173d30]">
           {title}
         </h2>
+
         <p className="mt-1 text-sm text-gray-500">
           {description}
         </p>
@@ -221,63 +324,7 @@ export default function RegisterForm() {
     </div>
   );
 
-  const Field = ({
-    label,
-    name,
-    placeholder,
-    icon: Icon,
-    type = "text",
-    required = true,
-  }: {
-    label: string;
-    name: keyof FormData;
-    placeholder: string;
-    icon: React.ElementType;
-    type?: string;
-    required?: boolean;
-  }) => (
-    <div>
-      <label
-        htmlFor={name}
-        className="mb-2 block text-sm font-semibold text-[#344b40]"
-      >
-        {label}
-        {required && (
-          <span className="ml-1 text-red-500">*</span>
-        )}
-      </label>
-
-      <div className="relative">
-        <Icon
-          size={18}
-          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-        />
-
-        <input
-          id={name}
-          name={name}
-          type={type}
-          value={formData[name]}
-          onChange={handleChange}
-          placeholder={placeholder}
-          required={required}
-          aria-invalid={!!errors[name]}
-          className={`${inputClass} ${
-            errors[name]
-              ? "border-red-400 focus:border-red-400"
-              : ""
-          }`}
-        />
-      </div>
-
-      {errors[name] && (
-        <p className="mt-1.5 text-xs text-red-500">
-          {errors[name]}
-        </p>
-      )}
-    </div>
-  );
-
+  // EMAIL VERIFICATION SUCCESS SCREEN
   if (submitted) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f6f8f4] px-5 py-16">
@@ -287,40 +334,62 @@ export default function RegisterForm() {
           </div>
 
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#b18b45]">
-            Registration Complete
+            Registration Received
           </span>
 
           <h1 className="mt-4 text-3xl font-bold text-[#173d30]">
-            Welcome aboard!
+            Verify your email address
           </h1>
 
           <p className="mt-4 text-sm leading-7 text-gray-500">
-            Thank you, {formData.fullName}. Your registration
-            for{" "}
+            Thank you, {formData.fullName}. We have received your
+            registration for{" "}
             <strong className="text-[#176344]">
               {courseName(formData.course)}
-            </strong>{" "}
-            has been received successfully.
+            </strong>.
+            Please check your email and click the verification
+            link to complete your registration.
           </p>
 
           <div className="mt-7 rounded-2xl bg-[#f6f8f4] p-5 text-left">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
-              Lecturer Preference
+              Verification email sent to
             </p>
 
-            <p className="mt-2 font-semibold text-[#173d30]">
-              {formData.lecturerGender === "no-preference"
-                ? "No Preference"
-                : formData.lecturerGender === "male"
-                ? "Male Lecturer"
-                : "Female Lecturer"}
+            <p className="mt-2 break-all font-semibold text-[#173d30]">
+              {formData.email}
             </p>
           </div>
 
-          <div className="mt-8 flex items-center justify-center gap-2 text-sm text-[#176344]">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-[#176344]" />
-            Redirecting to your dashboard...
+          <div className="mt-7 rounded-2xl border border-[#e8ece6] p-5 text-left">
+            <div className="flex items-center gap-3">
+              <ShieldCheck
+                className="text-[#176344]"
+                size={22}
+              />
+
+              <p className="text-sm font-semibold text-[#173d30]">
+                Your information is protected
+              </p>
+            </div>
+
+            <p className="mt-2 text-xs leading-6 text-gray-500">
+              Your registration will be completed after you verify
+              your email address.
+            </p>
           </div>
+
+          <p className="mt-8 text-sm text-[#176344]">
+            Waiting for you to verify your email.
+          </p>
+
+          <Link
+            href="/signin"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#176344] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#104c33]"
+          >
+            Go to Sign In
+            <ArrowRight size={17} />
+          </Link>
         </div>
       </main>
     );
@@ -328,11 +397,9 @@ export default function RegisterForm() {
 
   return (
     <main className="min-h-screen bg-[#f5f7f3]">
-
-      {/* Top Navigation */}
+      {/* TOP NAVIGATION */}
       <nav className="border-b border-[#e8ece6] bg-white px-5 py-4">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
-
           <Link
             href="/"
             className="flex items-center gap-2.5"
@@ -342,7 +409,10 @@ export default function RegisterForm() {
             </div>
 
             <span className="text-xl font-extrabold tracking-tight text-[#173d30]">
-              Online <span className="text-[#b18b45]">Madrasah.</span>
+              Online{" "}
+              <span className="text-[#b18b45]">
+                Madrasah.
+              </span>
             </span>
           </Link>
 
@@ -351,28 +421,28 @@ export default function RegisterForm() {
             className="flex items-center gap-2 text-sm font-semibold text-gray-500 transition hover:text-[#176344]"
           >
             <ArrowLeft size={16} />
-            <span className="hidden sm:inline">Back to courses</span>
+            <span className="hidden sm:inline">
+              Back to courses
+            </span>
             <span className="sm:hidden">Back</span>
           </Link>
-
         </div>
       </nav>
 
-      {/* Main Content */}
+      {/* MAIN CONTENT */}
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[0.8fr_1.5fr] lg:gap-12 lg:px-8 lg:py-14">
-
-        {/* Left Branding Panel */}
+        {/* LEFT BRANDING PANEL */}
         <aside className="relative h-fit overflow-hidden rounded-[2rem] bg-[#123e2e] p-8 text-white shadow-2xl shadow-[#123e2e]/10 lg:sticky lg:top-8 lg:min-h-[690px] lg:p-10">
-
-          {/* Decorative elements */}
           <div className="pointer-events-none absolute -right-24 -top-20 h-72 w-72 rounded-full border border-white/10" />
+
           <div className="pointer-events-none absolute -right-12 -top-8 h-48 w-48 rounded-full border border-white/10" />
+
           <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full border border-[#c9a35d]/20" />
 
           <div className="relative z-10 flex h-full flex-col">
-
             <div className="flex items-center gap-2 text-[#d7bd83]">
               <Sparkles size={18} />
+
               <span className="text-xs font-bold uppercase tracking-[0.2em]">
                 Begin Your Journey
               </span>
@@ -399,7 +469,6 @@ export default function RegisterForm() {
             </div>
 
             <div className="space-y-5">
-
               {[
                 {
                   icon: BookOpen,
@@ -429,30 +498,29 @@ export default function RegisterForm() {
                     <h3 className="text-sm font-bold">
                       {item.title}
                     </h3>
+
                     <p className="mt-1 text-xs leading-6 text-white/55">
                       {item.text}
                     </p>
                   </div>
                 </div>
               ))}
-
             </div>
 
             <div className="mt-auto hidden border-t border-white/10 pt-8 lg:block">
               <p className="text-xs italic leading-7 text-white/50">
                 "My Lord, increase me in knowledge."
               </p>
+
               <p className="mt-1 text-xs font-semibold text-[#d7bd83]">
                 Qur'an 20:114
               </p>
             </div>
-
           </div>
         </aside>
 
-        {/* Registration Form */}
+        {/* REGISTRATION FORM */}
         <section>
-
           <div className="mb-8">
             <span className="inline-flex items-center gap-2 rounded-full bg-[#e7f1e9] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#176344]">
               <Sparkles size={14} />
@@ -473,10 +541,8 @@ export default function RegisterForm() {
             onSubmit={handleSubmit}
             className="overflow-hidden rounded-[1.75rem] border border-[#e8ece6] bg-white shadow-xl shadow-[#173d30]/5"
           >
-
             <div className="space-y-10 p-6 sm:p-9">
-
-              {/* Course Selection */}
+              {/* COURSE SELECTION */}
               <section>
                 <SectionHeading
                   number="01"
@@ -507,7 +573,9 @@ export default function RegisterForm() {
                       required
                       className={`${inputClass} appearance-none cursor-pointer`}
                     >
-                      <option value="">Select a course</option>
+                      <option value="">
+                        Select a course
+                      </option>
 
                       {courses.map((course) => (
                         <option
@@ -530,7 +598,7 @@ export default function RegisterForm() {
 
               <div className="border-t border-[#edf0eb]" />
 
-              {/* Lecturer Preference */}
+              {/* LECTURER PREFERENCE */}
               <section>
                 <SectionHeading
                   number="02"
@@ -597,7 +665,7 @@ export default function RegisterForm() {
 
               <div className="border-t border-[#edf0eb]" />
 
-              {/* Student Details */}
+              {/* STUDENT INFORMATION */}
               <section>
                 <SectionHeading
                   number="03"
@@ -606,12 +674,14 @@ export default function RegisterForm() {
                 />
 
                 <div className="grid gap-5 sm:grid-cols-2">
-
                   <Field
                     label="Full Name"
                     name="fullName"
                     placeholder="Enter your full name"
                     icon={User}
+                    value={formData.fullName}
+                    error={errors.fullName}
+                    onChange={handleChange}
                   />
 
                   <Field
@@ -620,6 +690,9 @@ export default function RegisterForm() {
                     placeholder="example@email.com"
                     icon={Mail}
                     type="email"
+                    value={formData.email}
+                    error={errors.email}
+                    onChange={handleChange}
                   />
 
                   <Field
@@ -628,14 +701,27 @@ export default function RegisterForm() {
                     placeholder="Enter phone number"
                     icon={Phone}
                     type="tel"
+                    value={formData.phone}
+                    error={errors.phone}
+                    onChange={handleChange}
                   />
 
+                  <Field
+                    label="Password"
+                    name="password"
+                    placeholder="Create a password (minimum 8 characters)"
+                    icon={ShieldCheck}
+                    type="password"
+                    value={formData.password}
+                    error={errors.password}
+                    onChange={handleChange}
+                  />
                 </div>
               </section>
 
               <div className="border-t border-[#edf0eb]" />
 
-              {/* Guardian Details */}
+              {/* GUARDIAN INFORMATION */}
               <section>
                 <SectionHeading
                   number="04"
@@ -644,12 +730,14 @@ export default function RegisterForm() {
                 />
 
                 <div className="grid gap-5 sm:grid-cols-2">
-
                   <Field
                     label="Guardian Full Name"
                     name="guardianName"
                     placeholder="Enter guardian's name"
                     icon={User}
+                    value={formData.guardianName}
+                    error={errors.guardianName}
+                    onChange={handleChange}
                   />
 
                   <Field
@@ -658,14 +746,16 @@ export default function RegisterForm() {
                     placeholder="Enter guardian's phone"
                     icon={Phone}
                     type="tel"
+                    value={formData.guardianPhone}
+                    error={errors.guardianPhone}
+                    onChange={handleChange}
                   />
-
                 </div>
               </section>
 
               <div className="border-t border-[#edf0eb]" />
 
-              {/* Additional Notes */}
+              {/* ADDITIONAL INFORMATION */}
               <section>
                 <SectionHeading
                   number="05"
@@ -679,6 +769,7 @@ export default function RegisterForm() {
                     className="mb-2 block text-sm font-semibold text-[#344b40]"
                   >
                     Additional Notes
+
                     <span className="ml-2 text-xs font-normal text-gray-400">
                       (Optional)
                     </span>
@@ -703,7 +794,7 @@ export default function RegisterForm() {
                 </div>
               </section>
 
-              {/* Error Message */}
+              {/* ERROR MESSAGE */}
               {errors.form && (
                 <div
                   role="alert"
@@ -712,12 +803,10 @@ export default function RegisterForm() {
                   {errors.form}
                 </div>
               )}
-
             </div>
 
-            {/* Live Summary */}
+            {/* LIVE SUMMARY */}
             <div className="border-t border-[#e8ece6] bg-[#f8faf7] p-6 sm:p-9">
-
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e7f1e9] text-[#176344]">
                   <Clock3 size={20} />
@@ -727,6 +816,7 @@ export default function RegisterForm() {
                   <h3 className="font-bold text-[#173d30]">
                     Registration Overview
                   </h3>
+
                   <p className="text-xs text-gray-500">
                     Your information at a glance
                   </p>
@@ -734,11 +824,11 @@ export default function RegisterForm() {
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-
                 <div>
                   <p className="text-xs text-gray-400">
                     Selected Course
                   </p>
+
                   <p className="mt-1 text-sm font-semibold text-[#173d30]">
                     {formData.course
                       ? courseName(formData.course)
@@ -750,12 +840,13 @@ export default function RegisterForm() {
                   <p className="text-xs text-gray-400">
                     Lecturer Preference
                   </p>
+
                   <p className="mt-1 text-sm font-semibold text-[#173d30]">
                     {formData.lecturerGender === "no-preference"
                       ? "No Preference"
                       : formData.lecturerGender === "male"
-                      ? "Male Lecturer"
-                      : "Female Lecturer"}
+                        ? "Male Lecturer"
+                        : "Female Lecturer"}
                   </p>
                 </div>
 
@@ -763,6 +854,7 @@ export default function RegisterForm() {
                   <p className="text-xs text-gray-400">
                     Student Name
                   </p>
+
                   <p className="mt-1 text-sm font-semibold text-[#173d30]">
                     {formData.fullName || "Not provided"}
                   </p>
@@ -772,15 +864,14 @@ export default function RegisterForm() {
                   <p className="text-xs text-gray-400">
                     Email Address
                   </p>
+
                   <p className="mt-1 break-all text-sm font-semibold text-[#173d30]">
                     {formData.email || "Not provided"}
                   </p>
                 </div>
-
               </div>
 
               <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-
                 <Link
                   href="/courses"
                   className="rounded-xl border border-[#dfe7df] bg-white px-6 py-3.5 text-center text-sm font-semibold text-[#52675b] transition hover:border-[#176344] hover:text-[#176344]"
@@ -804,21 +895,21 @@ export default function RegisterForm() {
                     />
                   )}
                 </button>
-
               </div>
 
               <div className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-gray-400">
-                <ShieldCheck size={15} className="text-[#176344]" />
+                <ShieldCheck
+                  size={15}
+                  className="text-[#176344]"
+                />
                 Your registration details are handled with care.
               </div>
-
             </div>
           </form>
 
           <p className="mt-7 text-center text-xs text-gray-400">
             © {new Date().getFullYear()} Online Madrasah. All rights reserved.
           </p>
-
         </section>
       </div>
     </main>
