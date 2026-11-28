@@ -20,6 +20,13 @@ enum StudentStatus {
   PAUSED
 }
 
+enum PassportStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum FeeStatus {
   PAID
   DUE
@@ -28,7 +35,7 @@ enum FeeStatus {
 
 model Student {
   id             String         @id @default(uuid()) @db.Uuid
-  /// Links to Supabase Auth (`auth.users.id`). Nullable until the student's auth account is linked.
+  matricNumber  String?        @unique
   authUserId     String?        @unique @db.Uuid
   fullName       String
   email          String         @unique
@@ -44,6 +51,10 @@ model Student {
   attendance     String         @default("—")
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
+  passportPath       String?
+  passportStatus    PassportStatus @default(NOT_SUBMITTED)
+  passportReviewNote String?
+  passportReviewedAt DateTime?
 
   @@index([course])
   @@index([status])

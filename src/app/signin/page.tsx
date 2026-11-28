@@ -1,13 +1,13 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Eye,
   EyeOff,
-  BookOpen,
   Mail,
   Lock,
   ArrowRight,
@@ -29,55 +29,46 @@ export default function SignInPage() {
   const inputClass =
     "w-full rounded-xl border border-[#e4e5dc] bg-white py-3 pl-11 pr-4 text-sm text-[#26352d] outline-none transition focus:border-[#668c62] focus:ring-2 focus:ring-[#668c62]/10";
 
-  async function handleSignIn(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+ 
+async function handleSignIn(e: FormEvent<HTMLFormElement>) {
+  e.preventDefault();
 
-    setError("");
-    setMessage("");
+  setError("");
+  setMessage("");
+  setLoading(true);
 
-    if (!email.trim() || !password) {
-      setError("Please enter your email and password.");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+  try {
+    const { data, error: signInError } =
+      await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
       });
 
-      if (error) {
-        if (error.message.toLowerCase().includes("email not confirmed")) {
-          setError("Please verify your email address before signing in.");
-        } else if (
-          error.message.toLowerCase().includes("invalid login credentials")
-        ) {
-          setError("Incorrect email or password.");
-        } else {
-          setError(error.message);
-        }
+    console.log("SIGN-IN DEBUG:", {
+      hasUser: !!data.user,
+      hasSession: !!data.session,
+      error: signInError?.message ?? null,
+    });
 
-        return;
-      }
-
-      if (!data.user) {
-        setError("Unable to sign in. Please try again.");
-        return;
-      }
-
-      setMessage("Sign-in successful. Redirecting...");
-
-      // Students should not be redirected to the admin dashboard.
-      router.push("/");
-      router.refresh();
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
+    if (signInError) {
+      setError(signInError.message);
       setLoading(false);
+      return;
     }
+
+    if (!data.session) {
+      setError("Login succeeded but no session was created. Please try again.");
+      setLoading(false);
+      return;
+    }
+
+    window.location.href = "/auth/redirect";
+  } catch (error) {
+    console.error("Sign-in error:", error);
+    setError("Unable to sign in. Please try again.");
+    setLoading(false);
   }
+}
 
   async function handleForgotPassword() {
     setError("");
@@ -101,7 +92,9 @@ export default function SignInPage() {
       if (error) {
         setError(error.message);
       } else {
-        setMessage("Password reset instructions have been sent to your email.");
+        setMessage(
+          "Password reset instructions have been sent to your email."
+        );
       }
     } catch {
       setError("Unable to send the reset email. Please try again.");
@@ -120,13 +113,21 @@ export default function SignInPage() {
           <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full border border-white/10" />
 
           <Link href="/" className="relative flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d6b56d] text-[#173e31]">
-              <BookOpen size={26} />
-            </div>
+            <Image
+              src="/images/noorul-ilm-logo.png"
+              alt="Noorul Ilm Online Madrasah logo"
+              width={72}
+              height={72}
+              priority
+              className="h-16 w-16 rounded-full object-contain"
+            />
+
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">Online Madrasah</h1>
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+                Noorul Ilm
+              </h1>
               <p className="text-xs text-[#d6b56d]">
-                Learn. Grow. Understand.
+                Online Madrasah · نور العلم
               </p>
             </div>
           </Link>
@@ -147,7 +148,7 @@ export default function SignInPage() {
           </div>
 
           <p className="relative text-xs text-white/50">
-            © {new Date().getFullYear()} Online Madrasah. All rights reserved.
+            © 2026 Noorul Ilm Online Madrasah. All rights reserved.
           </p>
         </section>
 
@@ -182,7 +183,10 @@ export default function SignInPage() {
 
             <form onSubmit={handleSignIn} className="space-y-5">
               <div>
-                <label className="mb-2 block text-sm font-semibold text-[#34453a]">
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-sm font-semibold text-[#34453a]"
+                >
                   Email address
                 </label>
 
@@ -193,6 +197,7 @@ export default function SignInPage() {
                   />
 
                   <input
+                    id="email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -206,7 +211,10 @@ export default function SignInPage() {
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <label className="text-sm font-semibold text-[#34453a]">
+                  <label
+                    htmlFor="password"
+                    className="text-sm font-semibold text-[#34453a]"
+                  >
                     Password
                   </label>
 
@@ -227,6 +235,7 @@ export default function SignInPage() {
                   />
 
                   <input
+                    id="password"
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -240,9 +249,15 @@ export default function SignInPage() {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-[#89938a] hover:text-[#34453a]"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
                 </div>
               </div>
@@ -273,7 +288,7 @@ export default function SignInPage() {
             </div>
 
             <p className="text-center text-sm text-[#7c847c]">
-              Don&apos;t  have an account?{" "}
+              Don&apos;t have an account?{" "}
               <Link
                 href="/register"
                 className="font-bold text-[#668c62] hover:text-[#173e31]"

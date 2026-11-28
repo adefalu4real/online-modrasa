@@ -72,6 +72,7 @@ export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof
 
 export const StudentScalarFieldEnum = {
   id: 'id',
+  matricNumber: 'matricNumber',
   authUserId: 'authUserId',
   fullName: 'fullName',
   email: 'email',
@@ -86,7 +87,11 @@ export const StudentScalarFieldEnum = {
   feeStatus: 'feeStatus',
   attendance: 'attendance',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  passportPath: 'passportPath',
+  passportStatus: 'passportStatus',
+  passportReviewNote: 'passportReviewNote',
+  passportReviewedAt: 'passportReviewedAt'
 } as const
 
 export type StudentScalarFieldEnum = (typeof StudentScalarFieldEnum)[keyof typeof StudentScalarFieldEnum]

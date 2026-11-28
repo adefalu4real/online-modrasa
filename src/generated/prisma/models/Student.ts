@@ -26,6 +26,7 @@ export type AggregateStudent = {
 
 export type StudentMinAggregateOutputType = {
   id: string | null
+  matricNumber: string | null
   authUserId: string | null
   fullName: string | null
   email: string | null
@@ -41,10 +42,15 @@ export type StudentMinAggregateOutputType = {
   attendance: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  passportPath: string | null
+  passportStatus: $Enums.PassportStatus | null
+  passportReviewNote: string | null
+  passportReviewedAt: Date | null
 }
 
 export type StudentMaxAggregateOutputType = {
   id: string | null
+  matricNumber: string | null
   authUserId: string | null
   fullName: string | null
   email: string | null
@@ -60,10 +66,15 @@ export type StudentMaxAggregateOutputType = {
   attendance: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  passportPath: string | null
+  passportStatus: $Enums.PassportStatus | null
+  passportReviewNote: string | null
+  passportReviewedAt: Date | null
 }
 
 export type StudentCountAggregateOutputType = {
   id: number
+  matricNumber: number
   authUserId: number
   fullName: number
   email: number
@@ -79,12 +90,17 @@ export type StudentCountAggregateOutputType = {
   attendance: number
   createdAt: number
   updatedAt: number
+  passportPath: number
+  passportStatus: number
+  passportReviewNote: number
+  passportReviewedAt: number
   _all: number
 }
 
 
 export type StudentMinAggregateInputType = {
   id?: true
+  matricNumber?: true
   authUserId?: true
   fullName?: true
   email?: true
@@ -100,10 +116,15 @@ export type StudentMinAggregateInputType = {
   attendance?: true
   createdAt?: true
   updatedAt?: true
+  passportPath?: true
+  passportStatus?: true
+  passportReviewNote?: true
+  passportReviewedAt?: true
 }
 
 export type StudentMaxAggregateInputType = {
   id?: true
+  matricNumber?: true
   authUserId?: true
   fullName?: true
   email?: true
@@ -119,10 +140,15 @@ export type StudentMaxAggregateInputType = {
   attendance?: true
   createdAt?: true
   updatedAt?: true
+  passportPath?: true
+  passportStatus?: true
+  passportReviewNote?: true
+  passportReviewedAt?: true
 }
 
 export type StudentCountAggregateInputType = {
   id?: true
+  matricNumber?: true
   authUserId?: true
   fullName?: true
   email?: true
@@ -138,6 +164,10 @@ export type StudentCountAggregateInputType = {
   attendance?: true
   createdAt?: true
   updatedAt?: true
+  passportPath?: true
+  passportStatus?: true
+  passportReviewNote?: true
+  passportReviewedAt?: true
   _all?: true
 }
 
@@ -215,6 +245,7 @@ export type StudentGroupByArgs<ExtArgs extends runtime.Types.Extensions.Internal
 
 export type StudentGroupByOutputType = {
   id: string
+  matricNumber: string | null
   authUserId: string | null
   fullName: string
   email: string
@@ -230,6 +261,10 @@ export type StudentGroupByOutputType = {
   attendance: string
   createdAt: Date
   updatedAt: Date
+  passportPath: string | null
+  passportStatus: $Enums.PassportStatus
+  passportReviewNote: string | null
+  passportReviewedAt: Date | null
   _count: StudentCountAggregateOutputType | null
   _min: StudentMinAggregateOutputType | null
   _max: StudentMaxAggregateOutputType | null
@@ -255,6 +290,7 @@ export type StudentWhereInput = {
   OR?: Prisma.StudentWhereInput[]
   NOT?: Prisma.StudentWhereInput | Prisma.StudentWhereInput[]
   id?: Prisma.UuidFilter<"Student"> | string
+  matricNumber?: Prisma.StringNullableFilter<"Student"> | string | null
   authUserId?: Prisma.UuidNullableFilter<"Student"> | string | null
   fullName?: Prisma.StringFilter<"Student"> | string
   email?: Prisma.StringFilter<"Student"> | string
@@ -270,10 +306,15 @@ export type StudentWhereInput = {
   attendance?: Prisma.StringFilter<"Student"> | string
   createdAt?: Prisma.DateTimeFilter<"Student"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Student"> | Date | string
+  passportPath?: Prisma.StringNullableFilter<"Student"> | string | null
+  passportStatus?: Prisma.EnumPassportStatusFilter<"Student"> | $Enums.PassportStatus
+  passportReviewNote?: Prisma.StringNullableFilter<"Student"> | string | null
+  passportReviewedAt?: Prisma.DateTimeNullableFilter<"Student"> | Date | string | null
 }
 
 export type StudentOrderByWithRelationInput = {
   id?: Prisma.SortOrder
+  matricNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   authUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   fullName?: Prisma.SortOrder
   email?: Prisma.SortOrder
@@ -289,10 +330,15 @@ export type StudentOrderByWithRelationInput = {
   attendance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  passportPath?: Prisma.SortOrderInput | Prisma.SortOrder
+  passportStatus?: Prisma.SortOrder
+  passportReviewNote?: Prisma.SortOrderInput | Prisma.SortOrder
+  passportReviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
 }
 
 export type StudentWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  matricNumber?: string
   authUserId?: string
   email?: string
   AND?: Prisma.StudentWhereInput | Prisma.StudentWhereInput[]
@@ -311,10 +357,15 @@ export type StudentWhereUniqueInput = Prisma.AtLeast<{
   attendance?: Prisma.StringFilter<"Student"> | string
   createdAt?: Prisma.DateTimeFilter<"Student"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Student"> | Date | string
-}, "id" | "authUserId" | "email">
+  passportPath?: Prisma.StringNullableFilter<"Student"> | string | null
+  passportStatus?: Prisma.EnumPassportStatusFilter<"Student"> | $Enums.PassportStatus
+  passportReviewNote?: Prisma.StringNullableFilter<"Student"> | string | null
+  passportReviewedAt?: Prisma.DateTimeNullableFilter<"Student"> | Date | string | null
+}, "id" | "matricNumber" | "authUserId" | "email">
 
 export type StudentOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
+  matricNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   authUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   fullName?: Prisma.SortOrder
   email?: Prisma.SortOrder
@@ -330,6 +381,10 @@ export type StudentOrderByWithAggregationInput = {
   attendance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  passportPath?: Prisma.SortOrderInput | Prisma.SortOrder
+  passportStatus?: Prisma.SortOrder
+  passportReviewNote?: Prisma.SortOrderInput | Prisma.SortOrder
+  passportReviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.StudentCountOrderByAggregateInput
   _max?: Prisma.StudentMaxOrderByAggregateInput
   _min?: Prisma.StudentMinOrderByAggregateInput
@@ -340,6 +395,7 @@ export type StudentScalarWhereWithAggregatesInput = {
   OR?: Prisma.StudentScalarWhereWithAggregatesInput[]
   NOT?: Prisma.StudentScalarWhereWithAggregatesInput | Prisma.StudentScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"Student"> | string
+  matricNumber?: Prisma.StringNullableWithAggregatesFilter<"Student"> | string | null
   authUserId?: Prisma.UuidNullableWithAggregatesFilter<"Student"> | string | null
   fullName?: Prisma.StringWithAggregatesFilter<"Student"> | string
   email?: Prisma.StringWithAggregatesFilter<"Student"> | string
@@ -355,10 +411,15 @@ export type StudentScalarWhereWithAggregatesInput = {
   attendance?: Prisma.StringWithAggregatesFilter<"Student"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Student"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Student"> | Date | string
+  passportPath?: Prisma.StringNullableWithAggregatesFilter<"Student"> | string | null
+  passportStatus?: Prisma.EnumPassportStatusWithAggregatesFilter<"Student"> | $Enums.PassportStatus
+  passportReviewNote?: Prisma.StringNullableWithAggregatesFilter<"Student"> | string | null
+  passportReviewedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Student"> | Date | string | null
 }
 
 export type StudentCreateInput = {
   id?: string
+  matricNumber?: string | null
   authUserId?: string | null
   fullName: string
   email: string
@@ -374,10 +435,15 @@ export type StudentCreateInput = {
   attendance?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  passportPath?: string | null
+  passportStatus?: $Enums.PassportStatus
+  passportReviewNote?: string | null
+  passportReviewedAt?: Date | string | null
 }
 
 export type StudentUncheckedCreateInput = {
   id?: string
+  matricNumber?: string | null
   authUserId?: string | null
   fullName: string
   email: string
@@ -393,10 +459,15 @@ export type StudentUncheckedCreateInput = {
   attendance?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  passportPath?: string | null
+  passportStatus?: $Enums.PassportStatus
+  passportReviewNote?: string | null
+  passportReviewedAt?: Date | string | null
 }
 
 export type StudentUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  matricNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
@@ -412,10 +483,15 @@ export type StudentUpdateInput = {
   attendance?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  passportPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportStatus?: Prisma.EnumPassportStatusFieldUpdateOperationsInput | $Enums.PassportStatus
+  passportReviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportReviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type StudentUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  matricNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
@@ -431,10 +507,15 @@ export type StudentUncheckedUpdateInput = {
   attendance?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  passportPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportStatus?: Prisma.EnumPassportStatusFieldUpdateOperationsInput | $Enums.PassportStatus
+  passportReviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportReviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type StudentCreateManyInput = {
   id?: string
+  matricNumber?: string | null
   authUserId?: string | null
   fullName: string
   email: string
@@ -450,10 +531,15 @@ export type StudentCreateManyInput = {
   attendance?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  passportPath?: string | null
+  passportStatus?: $Enums.PassportStatus
+  passportReviewNote?: string | null
+  passportReviewedAt?: Date | string | null
 }
 
 export type StudentUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  matricNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
@@ -469,10 +555,15 @@ export type StudentUpdateManyMutationInput = {
   attendance?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  passportPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportStatus?: Prisma.EnumPassportStatusFieldUpdateOperationsInput | $Enums.PassportStatus
+  passportReviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportReviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type StudentUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  matricNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
@@ -488,10 +579,15 @@ export type StudentUncheckedUpdateManyInput = {
   attendance?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  passportPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportStatus?: Prisma.EnumPassportStatusFieldUpdateOperationsInput | $Enums.PassportStatus
+  passportReviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportReviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type StudentCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  matricNumber?: Prisma.SortOrder
   authUserId?: Prisma.SortOrder
   fullName?: Prisma.SortOrder
   email?: Prisma.SortOrder
@@ -507,10 +603,15 @@ export type StudentCountOrderByAggregateInput = {
   attendance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  passportPath?: Prisma.SortOrder
+  passportStatus?: Prisma.SortOrder
+  passportReviewNote?: Prisma.SortOrder
+  passportReviewedAt?: Prisma.SortOrder
 }
 
 export type StudentMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  matricNumber?: Prisma.SortOrder
   authUserId?: Prisma.SortOrder
   fullName?: Prisma.SortOrder
   email?: Prisma.SortOrder
@@ -526,10 +627,15 @@ export type StudentMaxOrderByAggregateInput = {
   attendance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  passportPath?: Prisma.SortOrder
+  passportStatus?: Prisma.SortOrder
+  passportReviewNote?: Prisma.SortOrder
+  passportReviewedAt?: Prisma.SortOrder
 }
 
 export type StudentMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  matricNumber?: Prisma.SortOrder
   authUserId?: Prisma.SortOrder
   fullName?: Prisma.SortOrder
   email?: Prisma.SortOrder
@@ -545,6 +651,10 @@ export type StudentMinOrderByAggregateInput = {
   attendance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  passportPath?: Prisma.SortOrder
+  passportStatus?: Prisma.SortOrder
+  passportReviewNote?: Prisma.SortOrder
+  passportReviewedAt?: Prisma.SortOrder
 }
 
 export type StringFieldUpdateOperationsInput = {
@@ -571,10 +681,19 @@ export type DateTimeFieldUpdateOperationsInput = {
   set?: Date | string
 }
 
+export type EnumPassportStatusFieldUpdateOperationsInput = {
+  set?: $Enums.PassportStatus
+}
+
+export type NullableDateTimeFieldUpdateOperationsInput = {
+  set?: Date | string | null
+}
+
 
 
 export type StudentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  matricNumber?: boolean
   authUserId?: boolean
   fullName?: boolean
   email?: boolean
@@ -590,10 +709,15 @@ export type StudentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   attendance?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  passportPath?: boolean
+  passportStatus?: boolean
+  passportReviewNote?: boolean
+  passportReviewedAt?: boolean
 }, ExtArgs["result"]["student"]>
 
 export type StudentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  matricNumber?: boolean
   authUserId?: boolean
   fullName?: boolean
   email?: boolean
@@ -609,10 +733,15 @@ export type StudentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   attendance?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  passportPath?: boolean
+  passportStatus?: boolean
+  passportReviewNote?: boolean
+  passportReviewedAt?: boolean
 }, ExtArgs["result"]["student"]>
 
 export type StudentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  matricNumber?: boolean
   authUserId?: boolean
   fullName?: boolean
   email?: boolean
@@ -628,10 +757,15 @@ export type StudentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   attendance?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  passportPath?: boolean
+  passportStatus?: boolean
+  passportReviewNote?: boolean
+  passportReviewedAt?: boolean
 }, ExtArgs["result"]["student"]>
 
 export type StudentSelectScalar = {
   id?: boolean
+  matricNumber?: boolean
   authUserId?: boolean
   fullName?: boolean
   email?: boolean
@@ -647,18 +781,20 @@ export type StudentSelectScalar = {
   attendance?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  passportPath?: boolean
+  passportStatus?: boolean
+  passportReviewNote?: boolean
+  passportReviewedAt?: boolean
 }
 
-export type StudentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "authUserId" | "fullName" | "email" | "phone" | "guardianName" | "guardianPhone" | "guardianEmail" | "course" | "lecturerGender" | "notes" | "status" | "feeStatus" | "attendance" | "createdAt" | "updatedAt", ExtArgs["result"]["student"]>
+export type StudentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "matricNumber" | "authUserId" | "fullName" | "email" | "phone" | "guardianName" | "guardianPhone" | "guardianEmail" | "course" | "lecturerGender" | "notes" | "status" | "feeStatus" | "attendance" | "createdAt" | "updatedAt" | "passportPath" | "passportStatus" | "passportReviewNote" | "passportReviewedAt", ExtArgs["result"]["student"]>
 
 export type $StudentPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Student"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
-    /**
-     * Links to Supabase Auth (`auth.users.id`). Nullable until the student's auth account is linked.
-     */
+    matricNumber: string | null
     authUserId: string | null
     fullName: string
     email: string
@@ -674,6 +810,10 @@ export type $StudentPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     attendance: string
     createdAt: Date
     updatedAt: Date
+    passportPath: string | null
+    passportStatus: $Enums.PassportStatus
+    passportReviewNote: string | null
+    passportReviewedAt: Date | null
   }, ExtArgs["result"]["student"]>
   composites: {}
 }
@@ -1098,6 +1238,7 @@ export interface Prisma__StudentClient<T, Null = never, ExtArgs extends runtime.
  */
 export interface StudentFieldRefs {
   readonly id: Prisma.FieldRef<"Student", 'String'>
+  readonly matricNumber: Prisma.FieldRef<"Student", 'String'>
   readonly authUserId: Prisma.FieldRef<"Student", 'String'>
   readonly fullName: Prisma.FieldRef<"Student", 'String'>
   readonly email: Prisma.FieldRef<"Student", 'String'>
@@ -1113,6 +1254,10 @@ export interface StudentFieldRefs {
   readonly attendance: Prisma.FieldRef<"Student", 'String'>
   readonly createdAt: Prisma.FieldRef<"Student", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Student", 'DateTime'>
+  readonly passportPath: Prisma.FieldRef<"Student", 'String'>
+  readonly passportStatus: Prisma.FieldRef<"Student", 'PassportStatus'>
+  readonly passportReviewNote: Prisma.FieldRef<"Student", 'String'>
+  readonly passportReviewedAt: Prisma.FieldRef<"Student", 'DateTime'>
 }
     
 

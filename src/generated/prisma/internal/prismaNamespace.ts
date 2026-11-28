@@ -532,6 +532,7 @@ export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof
 
 export const StudentScalarFieldEnum = {
   id: 'id',
+  matricNumber: 'matricNumber',
   authUserId: 'authUserId',
   fullName: 'fullName',
   email: 'email',
@@ -546,7 +547,11 @@ export const StudentScalarFieldEnum = {
   feeStatus: 'feeStatus',
   attendance: 'attendance',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  passportPath: 'passportPath',
+  passportStatus: 'passportStatus',
+  passportReviewNote: 'passportReviewNote',
+  passportReviewedAt: 'passportReviewedAt'
 } as const
 
 export type StudentScalarFieldEnum = (typeof StudentScalarFieldEnum)[keyof typeof StudentScalarFieldEnum]
@@ -649,6 +654,20 @@ export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel
  * Reference to a field of type 'DateTime[]'
  */
 export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime[]'>
+    
+
+
+/**
+ * Reference to a field of type 'PassportStatus'
+ */
+export type EnumPassportStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PassportStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'PassportStatus[]'
+ */
+export type ListEnumPassportStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PassportStatus[]'>
     
 
 

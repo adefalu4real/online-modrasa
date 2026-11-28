@@ -27,6 +27,16 @@ export const StudentStatus = {
 export type StudentStatus = (typeof StudentStatus)[keyof typeof StudentStatus]
 
 
+export const PassportStatus = {
+  NOT_SUBMITTED: 'NOT_SUBMITTED',
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED'
+} as const
+
+export type PassportStatus = (typeof PassportStatus)[keyof typeof PassportStatus]
+
+
 export const FeeStatus = {
   PAID: 'PAID',
   DUE: 'DUE',
