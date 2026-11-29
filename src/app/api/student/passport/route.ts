@@ -4,7 +4,6 @@ import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 
-export const runtime = "nodejs";
 
 const BUCKET = "student-passports";
 const MAX_FILE_SIZE = 2 * 1024 * 1024;

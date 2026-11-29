@@ -1,18 +1,20 @@
 
 import { redirect } from "next/navigation";
-
 import { connection } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { prisma } from "@/lib/prisma";
 import { assignMatricNumber } from "@/lib/matric-number";
 import { courses } from "@/components/dashboard/data";
-import PassportUpload from "@/components/student/passportUpload"
 
+import PassportUpload from "@/components/student/passportUpload";
 import StudentSidebar from "@/components/student/studentSidebar";
+import StudentIdCard from "@/components/student/studentIdCard";
 
 export default async function StudentDashboard() {
-    await connection()
+  await connection();
+
   const supabase = await createClient();
 
   const {
@@ -115,6 +117,31 @@ export default async function StudentDashboard() {
 
   const tutorName =
     enrolledCourse?.tutor ?? "To be assigned";
+
+  // Generate a temporary secure URL for the approved passport photograph.
+  // This URL expires after 10 minutes.
+  let passportUrl: string | null = null;
+
+  if (
+    student.passportStatus === "APPROVED" &&
+    student.passportPath
+  ) {
+    try {
+      const adminClient = createAdminClient();
+
+      const { data, error } = await adminClient.storage
+        .from("student-passports")
+        .createSignedUrl(student.passportPath, 600);
+
+      if (error) {
+        console.error("Student passport URL error:", error);
+      } else {
+        passportUrl = data.signedUrl;
+      }
+    } catch (error) {
+      console.error("Could not retrieve student passport:", error);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f8f2] md:pl-64">
@@ -269,66 +296,71 @@ export default async function StudentDashboard() {
           </div>
         </section>
 
+        {/* Passport Photograph */}
+        <section id="passport" className="mb-10 scroll-mt-8">
+          <h2 className="mb-5 text-xl font-bold text-[#173e31]">
+            Passport Verification
+          </h2>
+
+          <PassportUpload
+            status={student.passportStatus}
+            reviewNote={student.passportReviewNote}
+          />
+        </section>
+
         {/* Student ID Card */}
-        
-{/* Passport Photograph */}
-<section id="passport" className="mb-10 scroll-mt-8">
-  <h2 className="mb-5 text-xl font-bold text-[#173e31]">
-    Passport Verification
-  </h2>
+        <section id="student-id" className="mb-10 scroll-mt-8">
+          <h2 className="text-xl font-bold text-[#173e31]">
+            Student ID Card
+          </h2>
 
-  <PassportUpload
-    status={student.passportStatus}
-    reviewNote={student.passportReviewNote}
-  />
-</section>
+          <div className="mt-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+            {student.passportStatus === "APPROVED" ? (
+              <>
+                <div className="mb-6 rounded-xl bg-green-50 p-4">
+                  <p className="font-semibold text-green-800">
+                    Passport approved!
+                  </p>
 
-{/* Student ID Card */}
-<section id="student-id" className="mb-10 scroll-mt-8">
-  <h2 className="text-xl font-bold text-[#173e31]">
-    Student ID Card
-  </h2>
+                  <p className="mt-1 text-sm text-green-700">
+                    Your passport has been verified. You are now
+                    eligible to access your digital student ID card.
+                  </p>
+                </div>
 
-  <div className="mt-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-    {student.passportStatus === "APPROVED" ? (
-      <>
-        <div className="rounded-xl bg-green-50 p-4">
-          <p className="font-semibold text-green-800">
-            Passport approved!
-          </p>
+                {passportUrl ? (
+                  <StudentIdCard
+                    fullName={student.fullName}
+                    matricNumber={matricNumber}
+                    course={courseDisplayName}
+                    email={student.email}
+                    phone={student.phone}
+                    status={student.status}
+                    passportUrl={passportUrl}
+                  />
+                ) : (
+                  <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+                    Your passport is approved, but the photograph
+                    could not be loaded. Please refresh the page or
+                    contact the administrator.
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="rounded-xl bg-amber-50 p-4">
+                <p className="font-semibold text-amber-800">
+                  Student ID Card Locked
+                </p>
 
-          <p className="mt-1 text-sm text-green-700">
-            Your passport has been verified. You are now eligible
-            to generate your student ID card.
-          </p>
-        </div>
-
-        <div className="mt-5">
-          <p className="text-sm text-gray-600">
-            Your digital student ID card will be generated here.
-          </p>
-
-          <p className="mt-2 text-sm font-medium text-[#a78642]">
-            ID card generation is the next development step.
-          </p>
-        </div>
-      </>
-    ) : (
-      <div className="rounded-xl bg-amber-50 p-4">
-        <p className="font-semibold text-amber-800">
-          Student ID Card Locked
-        </p>
-
-        <p className="mt-2 text-sm leading-6 text-amber-700">
-          You must submit your passport photograph and receive
-          administrator approval before you can access your
-          student ID card.
-        </p>
-      </div>
-    )}
-  </div>
-</section>
-
+                <p className="mt-2 text-sm leading-6 text-amber-700">
+                  You must submit your passport photograph and receive
+                  administrator approval before you can access your
+                  student ID card.
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Profile */}
         <section id="profile" className="mb-10 scroll-mt-8">
