@@ -10,7 +10,7 @@ import { courses } from "@/components/dashboard/data";
 
 import PassportUpload from "@/components/student/passportUpload";
 import StudentSidebar from "@/components/student/studentSidebar";
-import StudentIdCard from "@/components/student/studentIdCard";
+import StudentIdCard from "@/components/student/studendtIdPdf";
 
 export default async function StudentDashboard() {
   await connection();
