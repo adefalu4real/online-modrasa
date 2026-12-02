@@ -44,3 +44,11 @@ export const FeeStatus = {
 } as const
 
 export type FeeStatus = (typeof FeeStatus)[keyof typeof FeeStatus]
+
+
+export const CourseStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE'
+} as const
+
+export type CourseStatus = (typeof CourseStatus)[keyof typeof CourseStatus]

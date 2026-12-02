@@ -22,3 +22,8 @@ export * from './enums';
  * 
  */
 export type Student = Prisma.StudentModel
+/**
+ * Model Course
+ * 
+ */
+export type Course = Prisma.CourseModel

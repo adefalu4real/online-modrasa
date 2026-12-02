@@ -9,4 +9,5 @@
  * 🟢 You can import this file directly.
  */
 export type * from './models/Student'
+export type * from './models/Course'
 export type * from './commonInputTypes'
