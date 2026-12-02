@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { prisma } from "@/lib/prisma";
 import { assignMatricNumber } from "@/lib/matric-number";
-import { courses } from "@/components/dashboard/data";
 
 import PassportUpload from "@/components/student/passportUpload";
 import StudentSidebar from "@/components/student/studentSidebar";
@@ -32,6 +31,7 @@ export default async function StudentDashboard() {
   const guardianName = metadata.guardianName;
   const guardianPhone = metadata.guardianPhone;
   const course = metadata.course;
+  const courseId = metadata.courseId;
   const lecturerGender = metadata.lecturerGender;
   const notes = metadata.notes;
 
@@ -44,14 +44,13 @@ export default async function StudentDashboard() {
     },
   });
 
-  // Temporary recovery for an account whose student record is missing.
+  // Recover or create a student record if one does not exist.
   if (!student) {
     if (
       typeof fullName !== "string" ||
       typeof phone !== "string" ||
       typeof guardianName !== "string" ||
-      typeof guardianPhone !== "string" ||
-      typeof course !== "string"
+      typeof guardianPhone !== "string"
     ) {
       return (
         <main className="p-8">
@@ -59,6 +58,53 @@ export default async function StudentDashboard() {
             Registration information incomplete
           </h1>
           <p>Please contact the administrator.</p>
+        </main>
+      );
+    }
+
+    // Verify the course selected during registration.
+    // A newly registered student can only be assigned an active course.
+    let selectedCourse = null;
+
+    const isValidCourseId =
+      typeof courseId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        courseId
+      );
+
+    if (isValidCourseId) {
+      selectedCourse = await prisma.course.findUnique({
+        where: {
+          id: courseId,
+        },
+      });
+    } else if (typeof course === "string" && course.trim()) {
+      // Compatibility for older registrations that saved the course name.
+      selectedCourse = await prisma.course.findFirst({
+        where: {
+          name: course,
+        },
+      });
+    }
+
+    if (!selectedCourse || selectedCourse.status !== "ACTIVE") {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-[#f7f8f2] px-5">
+          <div className="w-full max-w-lg rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
+            <p className="text-sm font-semibold uppercase tracking-wider text-[#a78642]">
+              NOORUL ILM ONLINE MADRASAH
+            </p>
+
+            <h1 className="mt-4 text-2xl font-bold text-[#173e31]">
+              Course unavailable
+            </h1>
+
+            <p className="mt-3 leading-7 text-gray-600">
+              The course selected during your registration is no longer
+              available for new enrolments. Please contact the Madrasah
+              administrator for assistance.
+            </p>
+          </div>
         </main>
       );
     }
@@ -74,15 +120,9 @@ export default async function StudentDashboard() {
       where: {
         email: user.email.toLowerCase(),
       },
+      // If another request created the record first, preserve its details.
       update: {
         authUserId: user.id,
-        fullName,
-        phone,
-        guardianName,
-        guardianPhone,
-        course,
-        lecturerGender: gender,
-        notes: typeof notes === "string" ? notes : null,
       },
       create: {
         authUserId: user.id,
@@ -91,7 +131,7 @@ export default async function StudentDashboard() {
         phone,
         guardianName,
         guardianPhone,
-        course,
+        course: selectedCourse.name,
         lecturerGender: gender,
         notes: typeof notes === "string" ? notes : null,
       },
@@ -108,8 +148,23 @@ export default async function StudentDashboard() {
     matricNumber,
   };
 
-  const enrolledCourse = courses.find(
-    (item) => item.id === student.course
+  // Retrieve course information from the database.
+  // Inactive courses remain visible to students already enrolled in them.
+  const courseRecords = await prisma.course.findMany({
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      level: true,
+      tutor: true,
+    },
+  });
+
+  const enrolledCourse = courseRecords.find(
+    (item) =>
+      item.id === student.course ||
+      item.name === student.course ||
+      item.slug === student.course
   );
 
   const courseDisplayName =
@@ -151,7 +206,7 @@ export default async function StudentDashboard() {
         {/* Overview */}
         <section id="overview" className="mb-10">
           <p className="text-sm font-semibold uppercase tracking-wider text-[#a78642]">
-            ONLINE MADRASAH
+            NOORUL ILM ONLINE MADRASAH
           </p>
 
           <h1 className="mt-3 text-2xl font-bold text-[#173e31] sm:text-3xl">
@@ -166,7 +221,6 @@ export default async function StudentDashboard() {
 
         {/* Summary Cards */}
         <section className="mb-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Matric Number */}
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
             <p className="text-sm text-gray-500">Matric Number</p>
 
@@ -179,7 +233,6 @@ export default async function StudentDashboard() {
             </p>
           </div>
 
-          {/* My Course */}
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
             <p className="text-sm text-gray-500">My Course</p>
 
@@ -192,7 +245,6 @@ export default async function StudentDashboard() {
             </p>
           </div>
 
-          {/* Account Status */}
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
             <p className="text-sm text-gray-500">Account Status</p>
 
@@ -201,7 +253,6 @@ export default async function StudentDashboard() {
             </h2>
           </div>
 
-          {/* Fee Status */}
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
             <p className="text-sm text-gray-500">Fee Status</p>
 
@@ -434,7 +485,8 @@ export default async function StudentDashboard() {
         </section>
 
         <footer className="border-t border-gray-200 py-6 text-center text-xs text-gray-500">
-          © {new Date().getFullYear()} Online Madrasah. All rights reserved.
+          © {new Date().getFullYear()} Noorul Ilm Online Madrasah.
+          All rights reserved.
         </footer>
       </main>
     </div>

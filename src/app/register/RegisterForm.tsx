@@ -23,10 +23,16 @@ import {
   Clock3,
 } from "lucide-react";
 
-import { courses, courseName } from "@/components/dashboard/data";
 import { createClient } from "@/lib/supabase/client";
 
 type GenderPreference = "male" | "female" | "no-preference";
+
+type CourseOption = {
+  id: string;
+  name: string;
+  slug: string;
+  level: string;
+};
 
 type FormData = {
   fullName: string;
@@ -55,7 +61,6 @@ const initialFormData: FormData = {
 const inputClass =
   "w-full rounded-xl border border-[#e6e9e4] bg-[#fafbf9] py-3.5 pl-11 pr-4 text-sm text-[#173d30] outline-none transition-all placeholder:text-gray-400 hover:border-[#b9cbbd] focus:border-[#176344] focus:bg-white focus:ring-4 focus:ring-[#176344]/10";
 
-// FIELD COMPONENT - KEPT OUTSIDE REGISTERFORM
 type FieldProps = {
   label: string;
   name: keyof FormData;
@@ -90,9 +95,7 @@ function Field({
         className="mb-2 block text-sm font-semibold text-[#344b40]"
       >
         {label}
-        {required && (
-          <span className="ml-1 text-red-500">*</span>
-        )}
+        {required && <span className="ml-1 text-red-500">*</span>}
       </label>
 
       <div className="relative">
@@ -120,46 +123,95 @@ function Field({
                   : "off"
           }
           className={`${inputClass} ${
-            error
-              ? "border-red-400 focus:border-red-400"
-              : ""
+            error ? "border-red-400 focus:border-red-400" : ""
           }`}
         />
       </div>
 
       {error && (
-        <p className="mt-1.5 text-xs text-red-500">
-          {error}
-        </p>
+        <p className="mt-1.5 text-xs text-red-500">{error}</p>
       )}
     </div>
   );
 }
 
-// MAIN REGISTRATION COMPONENT
 export default function RegisterForm() {
   const searchParams = useSearchParams();
-
   const preSelectedCourse = searchParams.get("course");
 
   const [formData, setFormData] =
     useState<FormData>(initialFormData);
 
+  const [courses, setCourses] = useState<CourseOption[]>([]);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [coursesError, setCoursesError] = useState("");
+
   const [errors, setErrors] =
     useState<Record<string, string>>({});
 
   const [submitted, setSubmitted] = useState(false);
-
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (preSelectedCourse) {
-      setFormData((prev) => ({
-        ...prev,
-        course: preSelectedCourse,
-      }));
+    let cancelled = false;
+
+    async function loadCourses() {
+      try {
+        setCoursesLoading(true);
+        setCoursesError("");
+
+        const response = await fetch("/api/courses", {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to load available courses.");
+        }
+
+        const data: CourseOption[] = await response.json();
+
+        if (!cancelled) {
+          setCourses(data);
+
+          if (preSelectedCourse) {
+            const matchedCourse = data.find(
+              (course) =>
+                course.id === preSelectedCourse ||
+                course.slug === preSelectedCourse
+            );
+
+            if (matchedCourse) {
+              setFormData((prev) => ({
+                ...prev,
+                course: matchedCourse.id,
+              }));
+            }
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Course loading failed:", error);
+          setCoursesError(
+            "We couldn't load courses. Please refresh the page."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setCoursesLoading(false);
+        }
+      }
     }
+
+    loadCourses();
+
+    return () => {
+      cancelled = true;
+    };
   }, [preSelectedCourse]);
+
+  const selectedCourse = courses.find(
+    (course) => course.id === formData.course
+  );
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -202,6 +254,9 @@ export default function RegisterForm() {
 
     if (!formData.course) {
       newErrors.course = "Please select a course";
+    } else if (!selectedCourse) {
+      newErrors.course =
+        "This course is no longer available. Please select another course.";
     }
 
     if (!formData.guardianName.trim()) {
@@ -250,7 +305,8 @@ export default function RegisterForm() {
             phone: formData.phone.trim(),
             guardianName: formData.guardianName.trim(),
             guardianPhone: formData.guardianPhone.trim(),
-            course: formData.course,
+            course: selectedCourse?.name ?? "",
+            courseId: selectedCourse?.id ?? "",
             lecturerGender: formData.lecturerGender,
             notes: formData.notes.trim(),
           },
@@ -324,7 +380,6 @@ export default function RegisterForm() {
     </div>
   );
 
-  // EMAIL VERIFICATION SUCCESS SCREEN
   if (submitted) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f6f8f4] px-5 py-16">
@@ -345,7 +400,7 @@ export default function RegisterForm() {
             Thank you, {formData.fullName}. We have received your
             registration for{" "}
             <strong className="text-[#176344]">
-              {courseName(formData.course)}
+              {selectedCourse?.name ?? "your selected course"}
             </strong>.
             Please check your email and click the verification
             link to complete your registration.
@@ -363,11 +418,7 @@ export default function RegisterForm() {
 
           <div className="mt-7 rounded-2xl border border-[#e8ece6] p-5 text-left">
             <div className="flex items-center gap-3">
-              <ShieldCheck
-                className="text-[#176344]"
-                size={22}
-              />
-
+              <ShieldCheck className="text-[#176344]" size={22} />
               <p className="text-sm font-semibold text-[#173d30]">
                 Your information is protected
               </p>
@@ -397,21 +448,17 @@ export default function RegisterForm() {
 
   return (
     <main className="min-h-screen bg-[#f5f7f3]">
-      {/* TOP NAVIGATION */}
       <nav className="border-b border-[#e8ece6] bg-white px-5 py-4">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5"
-          >
+          <Link href="/" className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#176344] text-white">
               <BookOpen size={22} />
             </div>
 
             <span className="text-xl font-extrabold tracking-tight text-[#173d30]">
-              Online{" "}
+              Noorul Ilm{" "}
               <span className="text-[#b18b45]">
-                Madrasah.
+                Online Madrasah.
               </span>
             </span>
           </Link>
@@ -421,28 +468,21 @@ export default function RegisterForm() {
             className="flex items-center gap-2 text-sm font-semibold text-gray-500 transition hover:text-[#176344]"
           >
             <ArrowLeft size={16} />
-            <span className="hidden sm:inline">
-              Back to courses
-            </span>
+            <span className="hidden sm:inline">Back to courses</span>
             <span className="sm:hidden">Back</span>
           </Link>
         </div>
       </nav>
 
-      {/* MAIN CONTENT */}
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[0.8fr_1.5fr] lg:gap-12 lg:px-8 lg:py-14">
-        {/* LEFT BRANDING PANEL */}
         <aside className="relative h-fit overflow-hidden rounded-[2rem] bg-[#123e2e] p-8 text-white shadow-2xl shadow-[#123e2e]/10 lg:sticky lg:top-8 lg:min-h-[690px] lg:p-10">
           <div className="pointer-events-none absolute -right-24 -top-20 h-72 w-72 rounded-full border border-white/10" />
-
           <div className="pointer-events-none absolute -right-12 -top-8 h-48 w-48 rounded-full border border-white/10" />
-
           <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full border border-[#c9a35d]/20" />
 
           <div className="relative z-10 flex h-full flex-col">
             <div className="flex items-center gap-2 text-[#d7bd83]">
               <Sparkles size={18} />
-
               <span className="text-xs font-bold uppercase tracking-[0.2em]">
                 Begin Your Journey
               </span>
@@ -455,9 +495,7 @@ export default function RegisterForm() {
 
               <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
                 Knowledge is a{" "}
-                <span className="text-[#d7bd83]">
-                  lifelong
-                </span>{" "}
+                <span className="text-[#d7bd83]">lifelong</span>{" "}
                 journey.
               </h1>
 
@@ -486,19 +524,13 @@ export default function RegisterForm() {
                   text: "A learning experience built around you.",
                 },
               ].map((item) => (
-                <div
-                  key={item.title}
-                  className="flex items-start gap-4"
-                >
+                <div key={item.title} className="flex items-start gap-4">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#d7bd83]">
                     <item.icon size={21} />
                   </div>
 
                   <div>
-                    <h3 className="text-sm font-bold">
-                      {item.title}
-                    </h3>
-
+                    <h3 className="text-sm font-bold">{item.title}</h3>
                     <p className="mt-1 text-xs leading-6 text-white/55">
                       {item.text}
                     </p>
@@ -511,7 +543,6 @@ export default function RegisterForm() {
               <p className="text-xs italic leading-7 text-white/50">
                 "My Lord, increase me in knowledge."
               </p>
-
               <p className="mt-1 text-xs font-semibold text-[#d7bd83]">
                 Qur'an 20:114
               </p>
@@ -519,7 +550,6 @@ export default function RegisterForm() {
           </div>
         </aside>
 
-        {/* REGISTRATION FORM */}
         <section>
           <div className="mb-8">
             <span className="inline-flex items-center gap-2 rounded-full bg-[#e7f1e9] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#176344]">
@@ -542,7 +572,6 @@ export default function RegisterForm() {
             className="overflow-hidden rounded-[1.75rem] border border-[#e8ece6] bg-white shadow-xl shadow-[#173d30]/5"
           >
             <div className="space-y-10 p-6 sm:p-9">
-              {/* COURSE SELECTION */}
               <section>
                 <SectionHeading
                   number="01"
@@ -571,22 +600,39 @@ export default function RegisterForm() {
                       value={formData.course}
                       onChange={handleChange}
                       required
-                      className={`${inputClass} appearance-none cursor-pointer`}
+                      disabled={coursesLoading || courses.length === 0}
+                      className={`${inputClass} appearance-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`}
                     >
                       <option value="">
-                        Select a course
+                        {coursesLoading
+                          ? "Loading courses..."
+                          : courses.length === 0
+                            ? "No active courses available"
+                            : "Select a course"}
                       </option>
 
                       {courses.map((course) => (
-                        <option
-                          key={course.id}
-                          value={course.id}
-                        >
+                        <option key={course.id} value={course.id}>
                           {course.name} ({course.level})
                         </option>
                       ))}
                     </select>
                   </div>
+
+                  {coursesError && (
+                    <p className="mt-2 text-xs text-red-500">
+                      {coursesError}
+                    </p>
+                  )}
+
+                  {!coursesLoading &&
+                    !coursesError &&
+                    courses.length === 0 && (
+                      <p className="mt-2 text-xs text-amber-700">
+                        There are currently no active courses. Please
+                        check back later.
+                      </p>
+                    )}
 
                   {errors.course && (
                     <p className="mt-2 text-xs text-red-500">
@@ -598,7 +644,6 @@ export default function RegisterForm() {
 
               <div className="border-t border-[#edf0eb]" />
 
-              {/* LECTURER PREFERENCE */}
               <section>
                 <SectionHeading
                   number="02"
@@ -609,7 +654,6 @@ export default function RegisterForm() {
                 <div className="grid gap-3 sm:grid-cols-3">
                   {genderOptions.map((option) => {
                     const Icon = option.icon;
-
                     const selected =
                       formData.lecturerGender === option.value;
 
@@ -665,7 +709,6 @@ export default function RegisterForm() {
 
               <div className="border-t border-[#edf0eb]" />
 
-              {/* STUDENT INFORMATION */}
               <section>
                 <SectionHeading
                   number="03"
@@ -721,7 +764,6 @@ export default function RegisterForm() {
 
               <div className="border-t border-[#edf0eb]" />
 
-              {/* GUARDIAN INFORMATION */}
               <section>
                 <SectionHeading
                   number="04"
@@ -755,7 +797,6 @@ export default function RegisterForm() {
 
               <div className="border-t border-[#edf0eb]" />
 
-              {/* ADDITIONAL INFORMATION */}
               <section>
                 <SectionHeading
                   number="05"
@@ -769,7 +810,6 @@ export default function RegisterForm() {
                     className="mb-2 block text-sm font-semibold text-[#344b40]"
                   >
                     Additional Notes
-
                     <span className="ml-2 text-xs font-normal text-gray-400">
                       (Optional)
                     </span>
@@ -794,7 +834,6 @@ export default function RegisterForm() {
                 </div>
               </section>
 
-              {/* ERROR MESSAGE */}
               {errors.form && (
                 <div
                   role="alert"
@@ -805,7 +844,6 @@ export default function RegisterForm() {
               )}
             </div>
 
-            {/* LIVE SUMMARY */}
             <div className="border-t border-[#e8ece6] bg-[#f8faf7] p-6 sm:p-9">
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e7f1e9] text-[#176344]">
@@ -816,7 +854,6 @@ export default function RegisterForm() {
                   <h3 className="font-bold text-[#173d30]">
                     Registration Overview
                   </h3>
-
                   <p className="text-xs text-gray-500">
                     Your information at a glance
                   </p>
@@ -825,14 +862,9 @@ export default function RegisterForm() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs text-gray-400">
-                    Selected Course
-                  </p>
-
+                  <p className="text-xs text-gray-400">Selected Course</p>
                   <p className="mt-1 text-sm font-semibold text-[#173d30]">
-                    {formData.course
-                      ? courseName(formData.course)
-                      : "Not selected"}
+                    {selectedCourse?.name ?? "Not selected"}
                   </p>
                 </div>
 
@@ -840,7 +872,6 @@ export default function RegisterForm() {
                   <p className="text-xs text-gray-400">
                     Lecturer Preference
                   </p>
-
                   <p className="mt-1 text-sm font-semibold text-[#173d30]">
                     {formData.lecturerGender === "no-preference"
                       ? "No Preference"
@@ -851,20 +882,14 @@ export default function RegisterForm() {
                 </div>
 
                 <div>
-                  <p className="text-xs text-gray-400">
-                    Student Name
-                  </p>
-
+                  <p className="text-xs text-gray-400">Student Name</p>
                   <p className="mt-1 text-sm font-semibold text-[#173d30]">
                     {formData.fullName || "Not provided"}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-gray-400">
-                    Email Address
-                  </p>
-
+                  <p className="text-xs text-gray-400">Email Address</p>
                   <p className="mt-1 break-all text-sm font-semibold text-[#173d30]">
                     {formData.email || "Not provided"}
                   </p>
@@ -881,7 +906,12 @@ export default function RegisterForm() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={
+                    isSubmitting ||
+                    coursesLoading ||
+                    courses.length === 0 ||
+                    !!coursesError
+                  }
                   className="group flex items-center justify-center gap-3 rounded-xl bg-[#176344] px-7 py-4 text-sm font-bold text-white shadow-lg shadow-[#176344]/20 transition-all hover:-translate-y-0.5 hover:bg-[#104c33] hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting
@@ -898,17 +928,15 @@ export default function RegisterForm() {
               </div>
 
               <div className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-gray-400">
-                <ShieldCheck
-                  size={15}
-                  className="text-[#176344]"
-                />
+                <ShieldCheck size={15} className="text-[#176344]" />
                 Your registration details are handled with care.
               </div>
             </div>
           </form>
 
           <p className="mt-7 text-center text-xs text-gray-400">
-            © {new Date().getFullYear()} Online Madrasah. All rights reserved.
+            © {new Date().getFullYear()} Noorul Ilm Online Madrasah.
+            All rights reserved.
           </p>
         </section>
       </div>
