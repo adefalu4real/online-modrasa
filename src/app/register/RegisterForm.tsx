@@ -119,11 +119,10 @@ function Field({
                   ? "name"
                   : "off"
           }
-          className={`${inputClass} ${
-            error
-              ? "border-red-400 focus:border-red-400"
-              : ""
-          }`}
+          className={`${inputClass} ${error
+            ? "border-red-400 focus:border-red-400"
+            : ""
+            }`}
         />
       </div>
 
@@ -440,14 +439,6 @@ export default function RegisterForm() {
           <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full border border-[#c9a35d]/20" />
 
           <div className="relative z-10 flex h-full flex-col">
-            <div className="flex items-center gap-2 text-[#d7bd83]">
-              <Sparkles size={18} />
-
-              <span className="text-xs font-bold uppercase tracking-[0.2em]">
-                Begin Your Journey
-              </span>
-            </div>
-
             <div className="my-10">
               <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-[#d7bd83]/30 bg-white/10 text-[#e4ca91]">
                 <GraduationCap size={42} />
@@ -522,11 +513,6 @@ export default function RegisterForm() {
         {/* REGISTRATION FORM */}
         <section>
           <div className="mb-8">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#e7f1e9] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#176344]">
-              <Sparkles size={14} />
-              Student Enrolment
-            </span>
-
             <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-[#173d30] sm:text-4xl">
               Create your registration
             </h2>
@@ -616,11 +602,10 @@ export default function RegisterForm() {
                     return (
                       <label
                         key={option.value}
-                        className={`relative cursor-pointer rounded-2xl border-2 p-4 transition-all duration-200 ${
-                          selected
-                            ? "border-[#176344] bg-[#edf5ef] shadow-sm"
-                            : "border-[#e8ece6] bg-white hover:border-[#b8cbbd] hover:bg-[#fafcf9]"
-                        }`}
+                        className={`relative cursor-pointer rounded-2xl border-2 p-4 transition-all duration-200 ${selected
+                          ? "border-[#176344] bg-[#edf5ef] shadow-sm"
+                          : "border-[#e8ece6] bg-white hover:border-[#b8cbbd] hover:bg-[#fafcf9]"
+                          }`}
                       >
                         <input
                           type="radio"
@@ -640,11 +625,10 @@ export default function RegisterForm() {
 
                         <div className="flex flex-col items-center text-center">
                           <div
-                            className={`mb-3 flex h-12 w-12 items-center justify-center rounded-xl ${
-                              selected
-                                ? "bg-[#176344] text-white"
-                                : "bg-[#f0f3ef] text-[#176344]"
-                            }`}
+                            className={`mb-3 flex h-12 w-12 items-center justify-center rounded-xl ${selected
+                              ? "bg-[#176344] text-white"
+                              : "bg-[#f0f3ef] text-[#176344]"
+                              }`}
                           >
                             <Icon size={23} />
                           </div>

@@ -7,10 +7,6 @@ export default function Hero() {
     <section className="hero">
       <div className="container hero-grid">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#C5A45D]/50 px-4 py-2 text-xs font-semibold tracking-wide text-[#E3CB91]">
-            <BookOpen size={15} />
-            PERSONALised ISLAMIC EDUCATION
-          </span>
 
           <h1>
             Learn Islam.

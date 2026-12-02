@@ -29,46 +29,46 @@ export default function SignInPage() {
   const inputClass =
     "w-full rounded-xl border border-[#e4e5dc] bg-white py-3 pl-11 pr-4 text-sm text-[#26352d] outline-none transition focus:border-[#668c62] focus:ring-2 focus:ring-[#668c62]/10";
 
- 
-async function handleSignIn(e: FormEvent<HTMLFormElement>) {
-  e.preventDefault();
 
-  setError("");
-  setMessage("");
-  setLoading(true);
+  async function handleSignIn(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
 
-  try {
-    const { data, error: signInError } =
-      await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
+    setError("");
+    setMessage("");
+    setLoading(true);
+
+    try {
+      const { data, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+
+      console.log("SIGN-IN DEBUG:", {
+        hasUser: !!data.user,
+        hasSession: !!data.session,
+        error: signInError?.message ?? null,
       });
 
-    console.log("SIGN-IN DEBUG:", {
-      hasUser: !!data.user,
-      hasSession: !!data.session,
-      error: signInError?.message ?? null,
-    });
+      if (signInError) {
+        setError(signInError.message);
+        setLoading(false);
+        return;
+      }
 
-    if (signInError) {
-      setError(signInError.message);
+      if (!data.session) {
+        setError("Login succeeded but no session was created. Please try again.");
+        setLoading(false);
+        return;
+      }
+
+      window.location.href = "/auth/redirect";
+    } catch (error) {
+      console.error("Sign-in error:", error);
+      setError("Unable to sign in. Please try again.");
       setLoading(false);
-      return;
     }
-
-    if (!data.session) {
-      setError("Login succeeded but no session was created. Please try again.");
-      setLoading(false);
-      return;
-    }
-
-    window.location.href = "/auth/redirect";
-  } catch (error) {
-    console.error("Sign-in error:", error);
-    setError("Unable to sign in. Please try again.");
-    setLoading(false);
   }
-}
 
   async function handleForgotPassword() {
     setError("");
@@ -133,9 +133,7 @@ async function handleSignIn(e: FormEvent<HTMLFormElement>) {
           </Link>
 
           <div className="relative my-16">
-            <span className="mb-5 inline-block rounded-full border border-white/20 px-4 py-2 text-xs text-[#e6d19e]">
-              YOUR JOURNEY CONTINUES HERE
-            </span>
+
 
             <h2 className="max-w-md text-4xl font-bold leading-tight sm:text-5xl">
               Knowledge is a light that guides the heart.
