@@ -60,3 +60,28 @@ model Student {
   @@index([status])
   @@map("students")
 }
+
+
+enum CourseStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Course {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       @unique
+  slug        String       @unique
+  description String?
+  level       String       @default("All levels")
+  tutor       String?
+  fee         Decimal      @default(0) @db.Decimal(10, 2)
+  duration    String?
+  capacity    Int          @default(20)
+  syllabusProgress Int     @default(0)
+  status      CourseStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status])
+  @@map("courses")
+}

@@ -1,7 +1,30 @@
 
 import { NextResponse } from "next/server";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/auth/admin";
+
+const studentStatuses = ["TRIAL", "ACTIVE", "PAUSED"] as const;
+const feeStatuses = ["PAID", "DUE", "OVERDUE"] as const;
+
+function normalizeGender(value: unknown) {
+  if (value === "male" || value === "MALE") return "MALE";
+  if (value === "female" || value === "FEMALE") return "FEMALE";
+  if (value === "no-preference" || value === "NO_PREFERENCE") {
+    return "NO_PREFERENCE";
+  }
+  return null;
+}
+
+function normalizeFeeStatus(value: unknown) {
+  if (typeof value !== "string") return null;
+
+  const normalized = value.toUpperCase();
+
+  return feeStatuses.includes(normalized as (typeof feeStatuses)[number])
+    ? (normalized as (typeof feeStatuses)[number])
+    : null;
+}
 
 // GET: Fetch all students
 export async function GET() {
@@ -61,12 +84,14 @@ export async function POST(request: Request) {
       }
     }
 
-    const lecturerGender =
-      body.lecturerGender === "male"
-        ? "MALE"
-        : body.lecturerGender === "female"
-          ? "FEMALE"
-          : "NO_PREFERENCE";
+    const lecturerGender = normalizeGender(body.lecturerGender);
+
+    if (!lecturerGender) {
+      return NextResponse.json(
+        { error: "Invalid lecturer preference." },
+        { status: 400 }
+      );
+    }
 
     const student = await prisma.student.create({
       data: {
@@ -75,6 +100,10 @@ export async function POST(request: Request) {
         phone: body.phone.trim(),
         guardianName: body.guardianName.trim(),
         guardianPhone: body.guardianPhone.trim(),
+        guardianEmail:
+          typeof body.guardianEmail === "string"
+            ? body.guardianEmail.trim() || null
+            : null,
         course: body.course.trim(),
         lecturerGender,
         notes:
@@ -98,7 +127,7 @@ export async function POST(request: Request) {
   }
 }
 
-// PATCH: Pause or resume a student
+// PATCH: Update student information, fees, or status
 export async function PATCH(request: Request) {
   if (!(await isAdmin())) {
     return NextResponse.json(
@@ -108,21 +137,177 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const { id, status } = await request.json();
+    const body = await request.json();
+    const { id } = body;
 
-    if (
-      typeof id !== "string" ||
-      !["TRIAL", "ACTIVE", "PAUSED"].includes(status)
-    ) {
+    if (typeof id !== "string" || !id.trim()) {
       return NextResponse.json(
-        { error: "Invalid student ID or status." },
+        { error: "A valid student ID is required." },
+        { status: 400 }
+      );
+    }
+
+    const data: Prisma.StudentUpdateInput = {};
+
+    // Update student status
+    if ("status" in body) {
+      if (
+        !studentStatuses.includes(
+          body.status as (typeof studentStatuses)[number]
+        )
+      ) {
+        return NextResponse.json(
+          { error: "Invalid student status." },
+          { status: 400 }
+        );
+      }
+
+      data.status = body.status as (typeof studentStatuses)[number];
+    }
+
+    // Update full name
+    if ("fullName" in body) {
+      if (typeof body.fullName !== "string" || !body.fullName.trim()) {
+        return NextResponse.json(
+          { error: "Full name cannot be empty." },
+          { status: 400 }
+        );
+      }
+      data.fullName = body.fullName.trim();
+    }
+
+    // Update email
+    if ("email" in body) {
+      if (
+        typeof body.email !== "string" ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())
+      ) {
+        return NextResponse.json(
+          { error: "Enter a valid student email address." },
+          { status: 400 }
+        );
+      }
+      data.email = body.email.trim().toLowerCase();
+    }
+
+    // Update phone
+    if ("phone" in body) {
+      if (typeof body.phone !== "string" || !body.phone.trim()) {
+        return NextResponse.json(
+          { error: "Student phone cannot be empty." },
+          { status: 400 }
+        );
+      }
+      data.phone = body.phone.trim();
+    }
+
+    // Update guardian details
+    if ("guardianName" in body) {
+      if (
+        typeof body.guardianName !== "string" ||
+        !body.guardianName.trim()
+      ) {
+        return NextResponse.json(
+          { error: "Guardian name cannot be empty." },
+          { status: 400 }
+        );
+      }
+      data.guardianName = body.guardianName.trim();
+    }
+
+    if ("guardianPhone" in body) {
+      if (
+        typeof body.guardianPhone !== "string" ||
+        !body.guardianPhone.trim()
+      ) {
+        return NextResponse.json(
+          { error: "Guardian phone cannot be empty." },
+          { status: 400 }
+        );
+      }
+      data.guardianPhone = body.guardianPhone.trim();
+    }
+
+    if ("guardianEmail" in body) {
+      if (
+        body.guardianEmail !== null &&
+        typeof body.guardianEmail !== "string"
+      ) {
+        return NextResponse.json(
+          { error: "Invalid guardian email." },
+          { status: 400 }
+        );
+      }
+      data.guardianEmail =
+        typeof body.guardianEmail === "string"
+          ? body.guardianEmail.trim() || null
+          : null;
+    }
+
+    // Update course enrolment
+    if ("course" in body) {
+      if (typeof body.course !== "string" || !body.course.trim()) {
+        return NextResponse.json(
+          { error: "Course cannot be empty." },
+          { status: 400 }
+        );
+      }
+      data.course = body.course.trim();
+    }
+
+    // Update lecturer preference
+    if ("lecturerGender" in body) {
+      const lecturerGender = normalizeGender(body.lecturerGender);
+
+      if (!lecturerGender) {
+        return NextResponse.json(
+          { error: "Invalid lecturer preference." },
+          { status: 400 }
+        );
+      }
+
+      data.lecturerGender = lecturerGender;
+    }
+
+    // Update fee status
+    if ("feeStatus" in body) {
+      const feeStatus = normalizeFeeStatus(body.feeStatus);
+
+      if (!feeStatus) {
+        return NextResponse.json(
+          { error: "Invalid fee status." },
+          { status: 400 }
+        );
+      }
+
+      data.feeStatus = feeStatus;
+    }
+
+    // Update notes
+    if ("notes" in body) {
+      if (body.notes !== null && typeof body.notes !== "string") {
+        return NextResponse.json(
+          { error: "Invalid notes value." },
+          { status: 400 }
+        );
+      }
+
+      data.notes =
+        typeof body.notes === "string"
+          ? body.notes.trim() || null
+          : null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json(
+        { error: "No valid student information was provided." },
         { status: 400 }
       );
     }
 
     const student = await prisma.student.update({
       where: { id },
-      data: { status },
+      data,
     });
 
     return NextResponse.json(student);
@@ -130,7 +315,10 @@ export async function PATCH(request: Request) {
     console.error("Update student error:", error);
 
     return NextResponse.json(
-      { error: "Could not update student." },
+      {
+        error:
+          "Could not update student. Check that the student exists and the email is not already in use.",
+      },
       { status: 400 }
     );
   }
@@ -148,7 +336,7 @@ export async function DELETE(request: Request) {
   try {
     const { id } = await request.json();
 
-    if (typeof id !== "string" || !id) {
+    if (typeof id !== "string" || !id.trim()) {
       return NextResponse.json(
         { error: "Invalid student ID." },
         { status: 400 }
