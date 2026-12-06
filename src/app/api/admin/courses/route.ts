@@ -2,7 +2,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/auth/admin";
-import { Prisma } from "@/generated/prisma/client";
+import {
+  Prisma,
+  CourseCategory,
+} from "@/generated/prisma/client";
 
 function createSlug(value: string) {
   return value
@@ -10,6 +13,15 @@ function createSlug(value: string) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+const validCategories = Object.values(CourseCategory);
+
+function isValidCategory(value: unknown): value is CourseCategory {
+  return (
+    typeof value === "string" &&
+    validCategories.includes(value as CourseCategory)
+  );
 }
 
 export async function GET() {
@@ -30,7 +42,7 @@ export async function GET() {
     console.error("Fetch courses error:", error);
 
     return NextResponse.json(
-      { error: "Failed to fetch courses" },
+      { error: "Failed to fetch subjects" },
       { status: 500 }
     );
   }
@@ -49,10 +61,18 @@ export async function POST(request: Request) {
 
     const name = String(body.name ?? "").trim();
     const slug = createSlug(name);
+    const category = body.category;
 
     if (!name || !slug) {
       return NextResponse.json(
-        { error: "Course name is required" },
+        { error: "Subject name is required" },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidCategory(category)) {
+      return NextResponse.json(
+        { error: "Please select a valid subject category" },
         { status: 400 }
       );
     }
@@ -63,7 +83,7 @@ export async function POST(request: Request) {
 
     if (!Number.isFinite(fee) || fee < 0) {
       return NextResponse.json(
-        { error: "Enter a valid course fee" },
+        { error: "Enter a valid subject fee" },
         { status: 400 }
       );
     }
@@ -90,6 +110,7 @@ export async function POST(request: Request) {
       data: {
         name,
         slug,
+        category,
         description: body.description?.trim() || null,
         level: String(body.level ?? "All levels"),
         tutor: body.tutor?.trim() || null,
@@ -97,29 +118,30 @@ export async function POST(request: Request) {
         duration: body.duration?.trim() || null,
         capacity,
         syllabusProgress,
-        status: body.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
+        status:
+          body.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
       },
     });
 
     return NextResponse.json(
-      { message: "Course created successfully", course },
+      { message: "Subject created successfully", course },
       { status: 201 }
     );
   } catch (error) {
-    console.error("Create course error:", error);
+    console.error("Create subject error:", error);
 
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
       return NextResponse.json(
-        { error: "A course with this name already exists" },
+        { error: "A subject with this name already exists" },
         { status: 409 }
       );
     }
 
     return NextResponse.json(
-      { error: "Failed to create course" },
+      { error: "Failed to create subject" },
       { status: 500 }
     );
   }
@@ -139,7 +161,7 @@ export async function PATCH(request: Request) {
 
     if (!id) {
       return NextResponse.json(
-        { error: "Course ID is required" },
+        { error: "Subject ID is required" },
         { status: 400 }
       );
     }
@@ -151,13 +173,24 @@ export async function PATCH(request: Request) {
 
       if (!name || !createSlug(name)) {
         return NextResponse.json(
-          { error: "Enter a valid course name" },
+          { error: "Enter a valid subject name" },
           { status: 400 }
         );
       }
 
       data.name = name;
       data.slug = createSlug(name);
+    }
+
+    if (body.category !== undefined) {
+      if (!isValidCategory(body.category)) {
+        return NextResponse.json(
+          { error: "Please select a valid subject category" },
+          { status: 400 }
+        );
+      }
+
+      data.category = body.category;
     }
 
     if (body.description !== undefined) {
@@ -181,7 +214,7 @@ export async function PATCH(request: Request) {
 
       if (!Number.isFinite(fee) || fee < 0) {
         return NextResponse.json(
-          { error: "Enter a valid course fee" },
+          { error: "Enter a valid subject fee" },
           { status: 400 }
         );
       }
@@ -222,7 +255,7 @@ export async function PATCH(request: Request) {
     if (body.status !== undefined) {
       if (!["ACTIVE", "INACTIVE"].includes(body.status)) {
         return NextResponse.json(
-          { error: "Invalid course status" },
+          { error: "Invalid subject status" },
           { status: 400 }
         );
       }
@@ -236,18 +269,18 @@ export async function PATCH(request: Request) {
     });
 
     return NextResponse.json({
-      message: "Course updated successfully",
+      message: "Subject updated successfully",
       course,
     });
   } catch (error) {
-    console.error("Update course error:", error);
+    console.error("Update subject error:", error);
 
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
       return NextResponse.json(
-        { error: "A course with this name already exists" },
+        { error: "A subject with this name already exists" },
         { status: 409 }
       );
     }
@@ -257,13 +290,13 @@ export async function PATCH(request: Request) {
       error.code === "P2025"
     ) {
       return NextResponse.json(
-        { error: "Course not found" },
+        { error: "Subject not found" },
         { status: 404 }
       );
     }
 
     return NextResponse.json(
-      { error: "Failed to update course" },
+      { error: "Failed to update subject" },
       { status: 500 }
     );
   }

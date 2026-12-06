@@ -398,7 +398,9 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   Student: 'Student',
-  Course: 'Course'
+  Course: 'Course',
+  CategoryRegistration: 'CategoryRegistration',
+  SubjectEnrollment: 'SubjectEnrollment'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -414,7 +416,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "student" | "course"
+    modelProps: "student" | "course" | "categoryRegistration" | "subjectEnrollment"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -566,6 +568,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    CategoryRegistration: {
+      payload: Prisma.$CategoryRegistrationPayload<ExtArgs>
+      fields: Prisma.CategoryRegistrationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.CategoryRegistrationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.CategoryRegistrationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>
+        }
+        findFirst: {
+          args: Prisma.CategoryRegistrationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.CategoryRegistrationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>
+        }
+        findMany: {
+          args: Prisma.CategoryRegistrationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>[]
+        }
+        create: {
+          args: Prisma.CategoryRegistrationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>
+        }
+        createMany: {
+          args: Prisma.CategoryRegistrationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.CategoryRegistrationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>[]
+        }
+        delete: {
+          args: Prisma.CategoryRegistrationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>
+        }
+        update: {
+          args: Prisma.CategoryRegistrationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>
+        }
+        deleteMany: {
+          args: Prisma.CategoryRegistrationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.CategoryRegistrationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.CategoryRegistrationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>[]
+        }
+        upsert: {
+          args: Prisma.CategoryRegistrationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CategoryRegistrationPayload>
+        }
+        aggregate: {
+          args: Prisma.CategoryRegistrationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCategoryRegistration>
+        }
+        groupBy: {
+          args: Prisma.CategoryRegistrationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CategoryRegistrationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.CategoryRegistrationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CategoryRegistrationCountAggregateOutputType> | number
+        }
+      }
+    }
+    SubjectEnrollment: {
+      payload: Prisma.$SubjectEnrollmentPayload<ExtArgs>
+      fields: Prisma.SubjectEnrollmentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SubjectEnrollmentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SubjectEnrollmentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>
+        }
+        findFirst: {
+          args: Prisma.SubjectEnrollmentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SubjectEnrollmentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>
+        }
+        findMany: {
+          args: Prisma.SubjectEnrollmentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>[]
+        }
+        create: {
+          args: Prisma.SubjectEnrollmentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>
+        }
+        createMany: {
+          args: Prisma.SubjectEnrollmentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SubjectEnrollmentCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>[]
+        }
+        delete: {
+          args: Prisma.SubjectEnrollmentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>
+        }
+        update: {
+          args: Prisma.SubjectEnrollmentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>
+        }
+        deleteMany: {
+          args: Prisma.SubjectEnrollmentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SubjectEnrollmentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SubjectEnrollmentUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>[]
+        }
+        upsert: {
+          args: Prisma.SubjectEnrollmentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SubjectEnrollmentPayload>
+        }
+        aggregate: {
+          args: Prisma.SubjectEnrollmentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSubjectEnrollment>
+        }
+        groupBy: {
+          args: Prisma.SubjectEnrollmentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SubjectEnrollmentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SubjectEnrollmentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SubjectEnrollmentCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -636,6 +786,7 @@ export const CourseScalarFieldEnum = {
   id: 'id',
   name: 'name',
   slug: 'slug',
+  category: 'category',
   description: 'description',
   level: 'level',
   tutor: 'tutor',
@@ -649,6 +800,28 @@ export const CourseScalarFieldEnum = {
 } as const
 
 export type CourseScalarFieldEnum = (typeof CourseScalarFieldEnum)[keyof typeof CourseScalarFieldEnum]
+
+
+export const CategoryRegistrationScalarFieldEnum = {
+  id: 'id',
+  studentId: 'studentId',
+  category: 'category',
+  matricNumber: 'matricNumber',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CategoryRegistrationScalarFieldEnum = (typeof CategoryRegistrationScalarFieldEnum)[keyof typeof CategoryRegistrationScalarFieldEnum]
+
+
+export const SubjectEnrollmentScalarFieldEnum = {
+  id: 'id',
+  categoryRegistrationId: 'categoryRegistrationId',
+  courseId: 'courseId',
+  createdAt: 'createdAt'
+} as const
+
+export type SubjectEnrollmentScalarFieldEnum = (typeof SubjectEnrollmentScalarFieldEnum)[keyof typeof SubjectEnrollmentScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -762,6 +935,20 @@ export type EnumPassportStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$P
  * Reference to a field of type 'PassportStatus[]'
  */
 export type ListEnumPassportStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PassportStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'CourseCategory'
+ */
+export type EnumCourseCategoryFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CourseCategory'>
+    
+
+
+/**
+ * Reference to a field of type 'CourseCategory[]'
+ */
+export type ListEnumCourseCategoryFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CourseCategory[]'>
     
 
 
@@ -973,6 +1160,8 @@ export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaC
 export type GlobalOmitConfig = {
   student?: Prisma.StudentOmit
   course?: Prisma.CourseOmit
+  categoryRegistration?: Prisma.CategoryRegistrationOmit
+  subjectEnrollment?: Prisma.SubjectEnrollmentOmit
 }
 
 /* Types for Logging */

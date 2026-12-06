@@ -1,6 +1,5 @@
 
 "use client";
-
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Search,
@@ -11,7 +10,6 @@ import {
   Venus,
   User,
 } from "lucide-react";
-
 import { Card, PageHead, Pill } from "./ui";
 import { courseName, courses } from "./data";
 
@@ -32,6 +30,24 @@ type Student = {
   matricNumber: string | null;
   passportStatus: string;
   registeredAt: string;
+  categoryRegistrations: {
+    id: string;
+    category: string;
+    matricNumber: string;
+    enrollments: {
+      id: string;
+      course: {
+        id: string;
+        name: string;
+        slug: string;
+        category: string | null;
+        tutor: string | null;
+        fee: number | string;
+        duration: string | null;
+        status: string;
+      };
+    }[];
+  }[];
 };
 
 const input =
@@ -65,7 +81,25 @@ function formatStudent(record: any): Student {
     matricNumber: record.matricNumber ?? null,
     passportStatus: record.passportStatus ?? "NOT_SUBMITTED",
     registeredAt: record.createdAt,
+    categoryRegistrations: (record.categoryRegistrations ?? []).map(
+      (registration: any) => ({
+        id: registration.id,
+        category: registration.category,
+        matricNumber: registration.matricNumber,
+        enrollments: registration.enrollments ?? [],
+      })
+    ),
   };
+}
+
+function categoryName(category: string) {
+  const names: Record<string, string> = {
+    ARABIC_LANGUAGE: "Arabic Language",
+    QURAN_STUDIES: "Quran Studies",
+    ISLAMIC_STUDIES: "Islamic Studies",
+  };
+
+  return names[category] || category.replaceAll("_", " ");
 }
 
 export default function StudentsTable() {
@@ -74,13 +108,11 @@ export default function StudentsTable() {
   const [course, setCourse] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [feeFilter, setFeeFilter] = useState("");
-
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
-
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -260,6 +292,7 @@ export default function StudentsTable() {
       await readResponse(response);
 
       setRefresh((value) => value + 1);
+
       say(
         `${student.fullName} ${
           newStatus === "PAUSED" ? "paused" : "resumed"
@@ -309,7 +342,15 @@ export default function StudentsTable() {
       student.fullName.toLowerCase().includes(search) ||
       student.email.toLowerCase().includes(search) ||
       student.phone.toLowerCase().includes(search) ||
-      (student.matricNumber ?? "").toLowerCase().includes(search);
+      (student.matricNumber ?? "").toLowerCase().includes(search) ||
+      student.categoryRegistrations.some((registration) =>
+        registration.matricNumber.toLowerCase().includes(search)
+      ) ||
+      student.categoryRegistrations.some((registration) =>
+        registration.enrollments.some((enrollment) =>
+          enrollment.course.name.toLowerCase().includes(search)
+        )
+      );
 
     return (
       matchesSearch &&
@@ -458,8 +499,8 @@ export default function StudentsTable() {
                 <tr>
                   {[
                     "Student",
-                    "Matric number",
-                    "Course",
+                    "Category / Matric number",
+                    "Registered subjects",
                     "Lecturer",
                     "Status",
                     "Fees",
@@ -505,11 +546,65 @@ export default function StudentsTable() {
                     </td>
 
                     <td className="p-2.5">
-                      {student.matricNumber || "—"}
+                      {student.categoryRegistrations.length > 0 ? (
+                        <div className="space-y-2">
+                          {student.categoryRegistrations.map(
+                            (registration) => (
+                              <div key={registration.id}>
+                                <p className="font-semibold">
+                                  {categoryName(registration.category)}
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  {registration.matricNumber}
+                                </p>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="text-xs text-gray-500">
+                            No category registration
+                          </p>
+                          <p className="text-xs">
+                            {student.matricNumber || "—"}
+                          </p>
+                        </div>
+                      )}
                     </td>
 
                     <td className="p-2.5">
-                      {courseName(student.course)}
+                      {student.categoryRegistrations.length > 0 ? (
+                        <div className="space-y-2">
+                          {student.categoryRegistrations.map(
+                            (registration) => (
+                              <div
+                                key={registration.id}
+                                className="space-y-1"
+                              >
+                                {registration.enrollments.length > 0 ? (
+                                  registration.enrollments.map(
+                                    (enrollment) => (
+                                      <p
+                                        key={enrollment.id}
+                                        className="text-sm"
+                                      >
+                                        {enrollment.course.name}
+                                      </p>
+                                    )
+                                  )
+                                ) : (
+                                  <p className="text-xs text-gray-500">
+                                    No subjects enrolled
+                                  </p>
+                                )}
+                              </div>
+                            )
+                          )}
+                        </div>
+                      ) : (
+                        <span>{courseName(student.course)}</span>
+                      )}
                     </td>
 
                     <td className="p-2.5">
@@ -744,6 +839,7 @@ export default function StudentsTable() {
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#064E3B] text-lg font-semibold text-white">
                 {selectedStudent.fullName.charAt(0).toUpperCase()}
               </div>
+
               <div>
                 <h3 className="font-semibold">
                   {selectedStudent.fullName}
@@ -755,52 +851,115 @@ export default function StudentsTable() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <ProfileField label="Email" value={selectedStudent.email} />
-              <ProfileField label="Phone" value={selectedStudent.phone} />
+              <ProfileField
+                label="Email"
+                value={selectedStudent.email}
+              />
+
+              <ProfileField
+                label="Phone"
+                value={selectedStudent.phone}
+              />
+
               <ProfileField
                 label="Course"
                 value={courseName(selectedStudent.course)}
               />
+
               <ProfileField
                 label="Lecturer preference"
                 value={selectedStudent.lecturerGender.replace("-", " ")}
               />
+
               <ProfileField
                 label="Student status"
                 value={selectedStudent.status}
               />
+
               <ProfileField
                 label="Fee status"
                 value={selectedStudent.fee}
               />
+
               <ProfileField
                 label="Attendance"
                 value={selectedStudent.attendance}
               />
+
               <ProfileField
                 label="Passport verification"
                 value={passportLabel(selectedStudent.passportStatus)}
               />
+
               <ProfileField
                 label="Guardian name"
                 value={selectedStudent.guardianName}
               />
+
               <ProfileField
                 label="Guardian phone"
                 value={selectedStudent.guardianPhone}
               />
+
               <ProfileField
                 label="Guardian email"
                 value={selectedStudent.guardianEmail || "Not provided"}
               />
+
               <ProfileField
                 label="Registration date"
                 value={
                   selectedStudent.registeredAt
-                    ? new Date(selectedStudent.registeredAt).toLocaleDateString()
+                    ? new Date(
+                        selectedStudent.registeredAt
+                      ).toLocaleDateString()
                     : "—"
                 }
               />
+            </div>
+
+            <div className="mt-5 rounded-lg border border-[#dfe4e0] p-4 dark:border-[#26373a]">
+              <h3 className="mb-3 text-sm font-semibold">
+                Category registrations and subjects
+              </h3>
+
+              {selectedStudent.categoryRegistrations.length > 0 ? (
+                <div className="space-y-4">
+                  {selectedStudent.categoryRegistrations.map(
+                    (registration) => (
+                      <div key={registration.id}>
+                        <p className="font-semibold">
+                          {categoryName(registration.category)}
+                        </p>
+
+                        <p className="mb-2 text-xs text-gray-500">
+                          Matric number: {registration.matricNumber}
+                        </p>
+
+                        {registration.enrollments.length > 0 ? (
+                          <ul className="list-disc space-y-1 pl-5 text-sm">
+                            {registration.enrollments.map(
+                              (enrollment) => (
+                                <li key={enrollment.id}>
+                                  {enrollment.course.name}
+                                </li>
+                              )
+                            )}
+                          </ul>
+                        ) : (
+                          <p className="text-xs text-gray-500">
+                            No subjects enrolled
+                          </p>
+                        )}
+                      </div>
+                    )
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500">
+                  No category registrations found.
+                </p>
+              )}
             </div>
 
             {selectedStudent.notes && (
@@ -821,6 +980,7 @@ export default function StudentsTable() {
               >
                 Edit student
               </button>
+
               <button
                 onClick={closeDialogs}
                 className="rounded-md border border-[#dfe4e0] px-4 py-2 dark:border-[#26373a]"
@@ -932,7 +1092,9 @@ export default function StudentsTable() {
                 Lecturer preference
                 <select
                   name="lecturerGender"
-                  defaultValue={selectedStudent.lecturerGender.toUpperCase().replace("-", "_")}
+                  defaultValue={selectedStudent.lecturerGender
+                    .toUpperCase()
+                    .replace("-", "_")}
                   className={`${input} mt-1 w-full`}
                 >
                   {lecturerOptions.map((option) => (

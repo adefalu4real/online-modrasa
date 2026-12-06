@@ -52,3 +52,12 @@ export const CourseStatus = {
 } as const
 
 export type CourseStatus = (typeof CourseStatus)[keyof typeof CourseStatus]
+
+
+export const CourseCategory = {
+  ARABIC_LANGUAGE: 'ARABIC_LANGUAGE',
+  QURAN_STUDIES: 'QURAN_STUDIES',
+  ISLAMIC_STUDIES: 'ISLAMIC_STUDIES'
+} as const
+
+export type CourseCategory = (typeof CourseCategory)[keyof typeof CourseCategory]

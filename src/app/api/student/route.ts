@@ -5,14 +5,18 @@ import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/auth/admin";
 
 const studentStatuses = ["TRIAL", "ACTIVE", "PAUSED"] as const;
+
 const feeStatuses = ["PAID", "DUE", "OVERDUE"] as const;
 
 function normalizeGender(value: unknown) {
   if (value === "male" || value === "MALE") return "MALE";
+
   if (value === "female" || value === "FEMALE") return "FEMALE";
+
   if (value === "no-preference" || value === "NO_PREFERENCE") {
     return "NO_PREFERENCE";
   }
+
   return null;
 }
 
@@ -21,12 +25,14 @@ function normalizeFeeStatus(value: unknown) {
 
   const normalized = value.toUpperCase();
 
-  return feeStatuses.includes(normalized as (typeof feeStatuses)[number])
+  return feeStatuses.includes(
+    normalized as (typeof feeStatuses)[number]
+  )
     ? (normalized as (typeof feeStatuses)[number])
     : null;
 }
 
-// GET: Fetch all students
+// GET: Fetch all students, including their category registrations and subjects.
 export async function GET() {
   if (!(await isAdmin())) {
     return NextResponse.json(
@@ -37,7 +43,37 @@ export async function GET() {
 
   try {
     const students = await prisma.student.findMany({
-      orderBy: { createdAt: "desc" },
+      include: {
+        categoryRegistrations: {
+          orderBy: {
+            createdAt: "asc",
+          },
+          include: {
+            enrollments: {
+              orderBy: {
+                createdAt: "asc",
+              },
+              include: {
+                course: {
+                  select: {
+                    id: true,
+                    name: true,
+                    slug: true,
+                    category: true,
+                    tutor: true,
+                    fee: true,
+                    duration: true,
+                    status: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
     });
 
     return NextResponse.json(students);
@@ -167,12 +203,16 @@ export async function PATCH(request: Request) {
 
     // Update full name
     if ("fullName" in body) {
-      if (typeof body.fullName !== "string" || !body.fullName.trim()) {
+      if (
+        typeof body.fullName !== "string" ||
+        !body.fullName.trim()
+      ) {
         return NextResponse.json(
           { error: "Full name cannot be empty." },
           { status: 400 }
         );
       }
+
       data.fullName = body.fullName.trim();
     }
 
@@ -187,17 +227,22 @@ export async function PATCH(request: Request) {
           { status: 400 }
         );
       }
+
       data.email = body.email.trim().toLowerCase();
     }
 
     // Update phone
     if ("phone" in body) {
-      if (typeof body.phone !== "string" || !body.phone.trim()) {
+      if (
+        typeof body.phone !== "string" ||
+        !body.phone.trim()
+      ) {
         return NextResponse.json(
           { error: "Student phone cannot be empty." },
           { status: 400 }
         );
       }
+
       data.phone = body.phone.trim();
     }
 
@@ -212,6 +257,7 @@ export async function PATCH(request: Request) {
           { status: 400 }
         );
       }
+
       data.guardianName = body.guardianName.trim();
     }
 
@@ -225,6 +271,7 @@ export async function PATCH(request: Request) {
           { status: 400 }
         );
       }
+
       data.guardianPhone = body.guardianPhone.trim();
     }
 
@@ -238,20 +285,25 @@ export async function PATCH(request: Request) {
           { status: 400 }
         );
       }
+
       data.guardianEmail =
         typeof body.guardianEmail === "string"
           ? body.guardianEmail.trim() || null
           : null;
     }
 
-    // Update course enrolment
+    // Update legacy course field
     if ("course" in body) {
-      if (typeof body.course !== "string" || !body.course.trim()) {
+      if (
+        typeof body.course !== "string" ||
+        !body.course.trim()
+      ) {
         return NextResponse.json(
           { error: "Course cannot be empty." },
           { status: 400 }
         );
       }
+
       data.course = body.course.trim();
     }
 
@@ -285,7 +337,10 @@ export async function PATCH(request: Request) {
 
     // Update notes
     if ("notes" in body) {
-      if (body.notes !== null && typeof body.notes !== "string") {
+      if (
+        body.notes !== null &&
+        typeof body.notes !== "string"
+      ) {
         return NextResponse.json(
           { error: "Invalid notes value." },
           { status: 400 }

@@ -14,10 +14,16 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+type CourseCategory =
+  | "ARABIC_LANGUAGE"
+  | "QURAN_STUDIES"
+  | "ISLAMIC_STUDIES";
+
 type Course = {
   id: string;
   name: string;
   slug: string;
+  category: CourseCategory | null;
   description: string | null;
   level: string;
   tutor: string | null;
@@ -29,8 +35,31 @@ type Course = {
   createdAt: string;
 };
 
+const categories: { value: CourseCategory; label: string }[] = [
+  {
+    value: "ARABIC_LANGUAGE",
+    label: "Arabic Language",
+  },
+  {
+    value: "QURAN_STUDIES",
+    label: "Quran Studies",
+  },
+  {
+    value: "ISLAMIC_STUDIES",
+    label: "Islamic Studies",
+  },
+];
+
+function getCategoryLabel(category: CourseCategory | null) {
+  return (
+    categories.find((item) => item.value === category)?.label ??
+    "Category not assigned"
+  );
+}
+
 const emptyForm = {
   name: "",
+  category: "" as CourseCategory | "",
   description: "",
   level: "All levels",
   tutor: "",
@@ -64,13 +93,13 @@ export default function CoursesPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Unable to load courses");
+        throw new Error(data.error || "Unable to load subjects");
       }
 
       setCourses(data.courses ?? []);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to load courses"
+        err instanceof Error ? err.message : "Unable to load subjects"
       );
     } finally {
       setLoading(false);
@@ -92,6 +121,7 @@ export default function CoursesPage() {
   function openEditForm(course: Course) {
     setForm({
       name: course.name,
+      category: course.category ?? "",
       description: course.description ?? "",
       level: course.level,
       tutor: course.tutor ?? "",
@@ -136,15 +166,15 @@ export default function CoursesPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Unable to save course");
+        throw new Error(data.error || "Unable to save subject");
       }
 
-      setSuccess(data.message || "Course saved successfully");
+      setSuccess(data.message || "Subject saved successfully");
       closeForm();
       await loadCourses();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to save course"
+        err instanceof Error ? err.message : "Unable to save subject"
       );
     } finally {
       setSaving(false);
@@ -171,7 +201,7 @@ export default function CoursesPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Unable to update course");
+        throw new Error(data.error || "Unable to update subject");
       }
 
       setSuccess(
@@ -181,15 +211,18 @@ export default function CoursesPage() {
       await loadCourses();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to update course"
+        err instanceof Error ? err.message : "Unable to update subject"
       );
     }
   }
 
   const filteredCourses = courses.filter((course) => {
+    const searchTerm = search.toLowerCase();
+
     const matchesSearch =
-      course.name.toLowerCase().includes(search.toLowerCase()) ||
-      (course.tutor ?? "").toLowerCase().includes(search.toLowerCase());
+      course.name.toLowerCase().includes(searchTerm) ||
+      (course.tutor ?? "").toLowerCase().includes(searchTerm) ||
+      getCategoryLabel(course.category).toLowerCase().includes(searchTerm);
 
     const matchesStatus =
       filter === "ALL" || course.status === filter;
@@ -204,8 +237,8 @@ export default function CoursesPage() {
   return (
     <>
       <PageHead
-        title="Courses Management"
-        sub="Create, organise and manage your madrasah programmes"
+        title="Subjects Management"
+        sub="Create, organise and manage subjects across your three madrasah categories"
         action={
           <button
             type="button"
@@ -213,7 +246,7 @@ export default function CoursesPage() {
             className="inline-flex items-center gap-2 rounded-lg bg-[#064e3b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0b6b50]"
           >
             <Plus size={17} />
-            Add Course
+            Add Subject
           </button>
         }
       />
@@ -238,7 +271,7 @@ export default function CoursesPage() {
             </div>
             <div>
               <p className="text-sm text-[#5d6a66] dark:text-[#93a39e]">
-                Total courses
+                Total subjects
               </p>
               <p className="text-2xl font-semibold">{courses.length}</p>
             </div>
@@ -252,7 +285,7 @@ export default function CoursesPage() {
             </div>
             <div>
               <p className="text-sm text-[#5d6a66] dark:text-[#93a39e]">
-                Active courses
+                Active subjects
               </p>
               <p className="text-2xl font-semibold">{activeCount}</p>
             </div>
@@ -264,10 +297,10 @@ export default function CoursesPage() {
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-serif text-xl font-semibold">
-              All Courses
+              All Subjects
             </h2>
             <p className="text-sm text-[#5d6a66] dark:text-[#93a39e]">
-              Manage your available learning programmes.
+              Manage subjects available under each learning category.
             </p>
           </div>
 
@@ -291,7 +324,7 @@ export default function CoursesPage() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search course or tutor..."
+              placeholder="Search subject, tutor or category..."
               className="w-full rounded-lg border border-[#dfe4e0] bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#b8892b] dark:border-[#26373a] dark:bg-[#152220]"
             />
           </div>
@@ -309,7 +342,7 @@ export default function CoursesPage() {
 
         {loading ? (
           <p className="py-10 text-center text-sm text-[#5d6a66]">
-            Loading courses...
+            Loading subjects...
           </p>
         ) : filteredCourses.length === 0 ? (
           <div className="py-12 text-center">
@@ -317,10 +350,10 @@ export default function CoursesPage() {
               size={38}
               className="mx-auto mb-3 text-[#b8892b]"
             />
-            <h3 className="font-semibold">No courses found</h3>
+            <h3 className="font-semibold">No subjects found</h3>
             <p className="mt-1 text-sm text-[#5d6a66] dark:text-[#93a39e]">
               {courses.length === 0
-                ? "You have not added any courses yet. Start by creating your first course."
+                ? "You have not added any subjects yet. Start by creating your first subject."
                 : "Try changing your search or status filter."}
             </p>
 
@@ -331,7 +364,7 @@ export default function CoursesPage() {
                 className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#064e3b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0b6b50]"
               >
                 <Plus size={16} />
-                Add your first course
+                Add your first subject
               </button>
             )}
           </div>
@@ -347,6 +380,9 @@ export default function CoursesPage() {
                     <h3 className="font-serif text-lg font-semibold">
                       {course.name}
                     </h3>
+                    <p className="mt-1 text-xs font-medium text-[#9b7424]">
+                      {getCategoryLabel(course.category)}
+                    </p>
                     <p className="mt-1 text-xs text-[#5d6a66] dark:text-[#93a39e]">
                       {course.level}
                     </p>
@@ -443,10 +479,10 @@ export default function CoursesPage() {
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2 className="font-serif text-2xl font-semibold">
-                  {editingId ? "Edit Course" : "Add New Course"}
+                  {editingId ? "Edit Subject" : "Add New Subject"}
                 </h2>
                 <p className="text-sm text-[#5d6a66] dark:text-[#93a39e]">
-                  Enter the programme information below.
+                  Enter the subject information below.
                 </p>
               </div>
 
@@ -464,7 +500,7 @@ export default function CoursesPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="mb-1 block text-sm font-medium">
-                  Course name *
+                  Subject name *
                 </label>
                 <input
                   required
@@ -475,6 +511,38 @@ export default function CoursesPage() {
                   placeholder="e.g. Quran Memorisation"
                   className="w-full rounded-lg border border-[#dfe4e0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#b8892b] dark:border-[#26373a] dark:bg-[#10201d]"
                 />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium">
+                  Main category *
+                </label>
+                <select
+                  required
+                  value={form.category}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      category: event.target.value as CourseCategory | "",
+                    })
+                  }
+                  className="w-full rounded-lg border border-[#dfe4e0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#b8892b] dark:border-[#26373a] dark:bg-[#10201d]"
+                >
+                  <option value="" disabled>
+                    Select a category
+                  </option>
+                  {categories.map((category) => (
+                    <option
+                      key={category.value}
+                      value={category.value}
+                    >
+                      {category.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-[#82908a]">
+                  Choose which main learning category this subject belongs to.
+                </p>
               </div>
 
               <div>
@@ -527,7 +595,7 @@ export default function CoursesPage() {
 
                 <div>
                   <label className="mb-1 block text-sm font-medium">
-                    Course fee
+                    Subject fee
                   </label>
                   <input
                     type="number"
@@ -635,7 +703,7 @@ export default function CoursesPage() {
                     ? "Saving..."
                     : editingId
                       ? "Save Changes"
-                      : "Create Course"}
+                      : "Create Subject"}
                 </button>
               </div>
             </form>

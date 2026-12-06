@@ -33,55 +33,98 @@ enum FeeStatus {
   OVERDUE
 }
 
+enum CourseStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum CourseCategory {
+  ARABIC_LANGUAGE
+  QURAN_STUDIES
+  ISLAMIC_STUDIES
+}
+
 model Student {
-  id             String         @id @default(uuid()) @db.Uuid
-  matricNumber  String?        @unique
-  authUserId     String?        @unique @db.Uuid
-  fullName       String
-  email          String         @unique
-  phone          String
-  guardianName   String
-  guardianPhone  String
-  guardianEmail  String?
-  course         String
-  lecturerGender LecturerGender @default(NO_PREFERENCE)
-  notes          String?
-  status         StudentStatus  @default(TRIAL)
-  feeStatus      FeeStatus      @default(DUE)
-  attendance     String         @default("—")
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  passportPath       String?
-  passportStatus    PassportStatus @default(NOT_SUBMITTED)
-  passportReviewNote String?
-  passportReviewedAt DateTime?
+  id                  String         @id @default(uuid()) @db.Uuid
+  matricNumber        String?        @unique
+  authUserId          String?        @unique @db.Uuid
+  fullName            String
+  email               String         @unique
+  phone               String
+  guardianName        String
+  guardianPhone       String
+  guardianEmail       String?
+  course              String
+  lecturerGender      LecturerGender @default(NO_PREFERENCE)
+  notes               String?
+  status              StudentStatus  @default(TRIAL)
+  feeStatus           FeeStatus      @default(DUE)
+  attendance          String         @default("—")
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  passportPath        String?
+  passportStatus      PassportStatus @default(NOT_SUBMITTED)
+  passportReviewNote  String?
+  passportReviewedAt  DateTime?
+
+  categoryRegistrations CategoryRegistration[]
 
   @@index([course])
   @@index([status])
   @@map("students")
 }
 
-
-enum CourseStatus {
-  ACTIVE
-  INACTIVE
-}
-
 model Course {
-  id          String       @id @default(uuid()) @db.Uuid
-  name        String       @unique
-  slug        String       @unique
-  description String?
-  level       String       @default("All levels")
-  tutor       String?
-  fee         Decimal      @default(0) @db.Decimal(10, 2)
-  duration    String?
-  capacity    Int          @default(20)
-  syllabusProgress Int     @default(0)
-  status      CourseStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id               String         @id @default(uuid()) @db.Uuid
+  name             String         @unique
+  slug             String         @unique
+  category         CourseCategory?
+  description      String?
+  level            String         @default("All levels")
+  tutor            String?
+  fee              Decimal        @default(0) @db.Decimal(10, 2)
+  duration         String?
+  capacity         Int            @default(20)
+  syllabusProgress Int            @default(0)
+  status           CourseStatus   @default(ACTIVE)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  subjectEnrollments SubjectEnrollment[]
 
   @@index([status])
+  @@index([category, status])
   @@map("courses")
+}
+
+model CategoryRegistration {
+  id          String         @id @default(uuid()) @db.Uuid
+  studentId   String         @db.Uuid
+  category    CourseCategory
+  matricNumber String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  student      Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrollments  SubjectEnrollment[]
+
+  @@unique([studentId, category])
+  @@unique([category, matricNumber])
+  @@index([studentId])
+  @@index([category])
+  @@map("category_registrations")
+}
+
+model SubjectEnrollment {
+  id                     String   @id @default(uuid()) @db.Uuid
+  categoryRegistrationId String   @db.Uuid
+  courseId               String   @db.Uuid
+  createdAt              DateTime @default(now())
+
+  categoryRegistration CategoryRegistration @relation(fields: [categoryRegistrationId], references: [id], onDelete: Cascade)
+  course               Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([categoryRegistrationId, courseId])
+  @@index([courseId])
+  @@map("subject_enrollments")
 }

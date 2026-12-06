@@ -1,15 +1,35 @@
 
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { prisma } from "@/lib/prisma";
-import { assignMatricNumber } from "@/lib/matric-number";
+import {
+  assignCategoryMatricNumber,
+  assignMatricNumber,
+} from "@/lib/matric-number";
+import { CourseCategory } from "@/generated/prisma/client";
 
 import PassportUpload from "@/components/student/passportUpload";
 import StudentSidebar from "@/components/student/studentSidebar";
 import StudentIdCard from "@/components/student/studendtIdPdf";
+
+const validCategories = Object.values(CourseCategory);
+
+const categoryLabels: Record<CourseCategory, string> = {
+  ARABIC_LANGUAGE: "Arabic Language",
+  QURAN_STUDIES: "Quran Studies",
+  ISLAMIC_STUDIES: "Islamic Studies",
+};
+
+function isCourseCategory(value: unknown): value is CourseCategory {
+  return (
+    typeof value === "string" &&
+    validCategories.includes(value as CourseCategory)
+  );
+}
 
 export default async function StudentDashboard() {
   await connection();
@@ -62,8 +82,6 @@ export default async function StudentDashboard() {
       );
     }
 
-    // Verify the course selected during registration.
-    // A newly registered student can only be assigned an active course.
     let selectedCourse = null;
 
     const isValidCourseId =
@@ -74,16 +92,11 @@ export default async function StudentDashboard() {
 
     if (isValidCourseId) {
       selectedCourse = await prisma.course.findUnique({
-        where: {
-          id: courseId,
-        },
+        where: { id: courseId },
       });
     } else if (typeof course === "string" && course.trim()) {
-      // Compatibility for older registrations that saved the course name.
       selectedCourse = await prisma.course.findFirst({
-        where: {
-          name: course,
-        },
+        where: { name: course },
       });
     }
 
@@ -120,7 +133,6 @@ export default async function StudentDashboard() {
       where: {
         email: user.email.toLowerCase(),
       },
-      // If another request created the record first, preserve its details.
       update: {
         authUserId: user.id,
       },
@@ -138,43 +150,203 @@ export default async function StudentDashboard() {
     });
   }
 
-  // Automatically assign a matric number if the student does not have one.
-  const matricNumber =
-    student.matricNumber ??
-    (await assignMatricNumber(student.id, student.course));
-
-  student = {
-    ...student,
-    matricNumber,
-  };
-
-  // Retrieve course information from the database.
-  // Inactive courses remain visible to students already enrolled in them.
-  const courseRecords = await prisma.course.findMany({
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      level: true,
-      tutor: true,
+  // Load this student's category registrations and enrolled subjects.
+  let categoryRegistrations = await prisma.categoryRegistration.findMany({
+    where: {
+      studentId: student.id,
+    },
+    include: {
+      enrollments: {
+        include: {
+          course: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              level: true,
+              tutor: true,
+              status: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "asc",
     },
   });
 
-  const enrolledCourse = courseRecords.find(
-    (item) =>
-      item.id === student.course ||
-      item.name === student.course ||
-      item.slug === student.course
+  /*
+   * Compatibility and recovery:
+   * Older students may have a Student record but no category registration.
+   * We try to create one from the new registration metadata first.
+   * If that is unavailable, we use their existing course record.
+   */
+  if (categoryRegistrations.length === 0) {
+    let recoveryCategory: CourseCategory | null = null;
+    let recoverySubjectIds: string[] = [];
+
+    if (isCourseCategory(metadata.category)) {
+      recoveryCategory = metadata.category;
+
+      if (
+        Array.isArray(metadata.subjectIds) &&
+        metadata.subjectIds.every(
+          (id: unknown) => typeof id === "string"
+        )
+      ) {
+        recoverySubjectIds = metadata.subjectIds;
+      }
+    }
+
+    // Fallback for students registered under the previous single-course system.
+    if (!recoveryCategory) {
+      const oldCourse = await prisma.course.findFirst({
+        where: {
+          OR: [
+            { name: student.course },
+            { slug: student.course },
+          
+          ],
+        },
+      });
+
+      if (oldCourse?.category) {
+        recoveryCategory = oldCourse.category;
+        recoverySubjectIds = [oldCourse.id];
+      }
+    }
+
+    if (recoveryCategory) {
+      if (recoverySubjectIds.length === 0) {
+        const oldCourse = await prisma.course.findFirst({
+          where: {
+            OR: [
+              { name: student.course },
+              { slug: student.course },
+            ],
+            category: recoveryCategory,
+            status: "ACTIVE",
+          },
+        });
+
+        if (oldCourse) {
+          recoverySubjectIds = [oldCourse.id];
+        }
+      }
+
+      const recoveryCourses = await prisma.course.findMany({
+        where: {
+          id: { in: recoverySubjectIds },
+          category: recoveryCategory,
+          status: "ACTIVE",
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (
+        recoverySubjectIds.length > 0 &&
+        recoveryCourses.length === recoverySubjectIds.length &&
+        new Set(recoverySubjectIds).size === recoverySubjectIds.length
+      ) {
+        const matricNumber = await assignCategoryMatricNumber(
+          student.id,
+          recoveryCategory
+        );
+
+        const registration =
+          await prisma.categoryRegistration.findUnique({
+            where: {
+              studentId_category: {
+                studentId: student.id,
+                category: recoveryCategory,
+              },
+            },
+          });
+
+        if (registration) {
+          await prisma.subjectEnrollment.createMany({
+            data: recoverySubjectIds.map((id) => ({
+              categoryRegistrationId: registration.id,
+              courseId: id,
+            })),
+            skipDuplicates: true,
+          });
+        }
+
+        console.log(
+          "Student category registration recovered:",
+          matricNumber
+        );
+      }
+    }
+  }
+
+  // Fetch registrations again after any recovery.
+  categoryRegistrations = await prisma.categoryRegistration.findMany({
+    where: {
+      studentId: student.id,
+    },
+    include: {
+      enrollments: {
+        include: {
+          course: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              level: true,
+              tutor: true,
+              status: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "asc",
+    },
+  });
+
+  // Legacy fallback for students who do not yet have a category registration.
+  const legacyMatricNumber =
+    categoryRegistrations.length === 0
+      ? student.matricNumber ??
+        (await assignMatricNumber(student.id, student.course))
+      : student.matricNumber;
+
+  // The first category registration is used for the current ID card.
+  const primaryRegistration = categoryRegistrations[0] ?? null;
+
+  const matricNumber =
+    primaryRegistration?.matricNumber ??
+    legacyMatricNumber ??
+    "Not assigned";
+
+  const primarySubjects =
+    primaryRegistration?.enrollments ?? [];
+
+  const allSubjects = categoryRegistrations.flatMap(
+    (registration) =>
+      registration.enrollments.map((enrollment) => ({
+        ...enrollment,
+        category: registration.category,
+        matricNumber: registration.matricNumber,
+      }))
   );
 
-  const courseDisplayName =
-    enrolledCourse?.name ?? student.course;
+  const primarySubjectNames =
+    primarySubjects.length > 0
+      ? primarySubjects.map((item) => item.course.name).join(", ")
+      : student.course;
 
-  const tutorName =
-    enrolledCourse?.tutor ?? "To be assigned";
+  const primaryCategoryLabel = primaryRegistration
+    ? categoryLabels[primaryRegistration.category]
+    : "Not assigned";
 
   // Generate a temporary secure URL for the approved passport photograph.
-  // This URL expires after 10 minutes.
   let passportUrl: string | null = null;
 
   if (
@@ -203,10 +375,30 @@ export default async function StudentDashboard() {
       <StudentSidebar />
 
       <main className="mx-auto max-w-7xl p-5 sm:p-8 lg:p-10">
-        {/* Overview */}
+        {/* Dashboard Header */}
         <section id="overview" className="mb-10">
+          <div className="mb-6 flex items-center gap-4">
+            <Image
+              src="/images/noorul-ilm-logo.png"
+              alt="Noorul Ilm Online Madrasah logo"
+              width={64}
+              height={64}
+              className="h-14 w-14 rounded-full object-contain"
+              priority
+            />
+
+            <div>
+              <p className="text-sm font-bold uppercase tracking-wider text-[#173e31]">
+                Noorul Ilm
+              </p>
+              <p className="text-xs text-[#a78642]">
+                Online Madrasah
+              </p>
+            </div>
+          </div>
+
           <p className="text-sm font-semibold uppercase tracking-wider text-[#a78642]">
-            NOORUL ILM ONLINE MADRASAH
+            STUDENT DASHBOARD
           </p>
 
           <h1 className="mt-3 text-2xl font-bold text-[#173e31] sm:text-3xl">
@@ -222,31 +414,40 @@ export default async function StudentDashboard() {
         {/* Summary Cards */}
         <section className="mb-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">Matric Number</p>
+            <p className="text-sm text-gray-500">
+              Matric Number
+            </p>
 
-            <h2 className="mt-3 text-xl font-bold text-[#173e31]">
-              {student.matricNumber}
+            <h2 className="mt-3 break-all text-lg font-bold text-[#173e31]">
+              {matricNumber}
             </h2>
 
             <p className="mt-2 text-xs text-gray-500">
-              Permanent student identification
+              Category-specific student identification
             </p>
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">My Course</p>
+            <p className="text-sm text-gray-500">
+              My Category
+            </p>
 
             <h2 className="mt-3 text-lg font-bold text-[#173e31]">
-              {courseDisplayName}
+              {primaryCategoryLabel}
             </h2>
 
             <p className="mt-2 text-sm text-gray-500">
-              Tutor: {tutorName}
+              {categoryRegistrations.length} registered{" "}
+              {categoryRegistrations.length === 1
+                ? "category"
+                : "categories"}
             </p>
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">Account Status</p>
+            <p className="text-sm text-gray-500">
+              Account Status
+            </p>
 
             <h2 className="mt-3 text-xl font-bold capitalize text-[#173e31]">
               {student.status.toLowerCase()}
@@ -254,7 +455,9 @@ export default async function StudentDashboard() {
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">Fee Status</p>
+            <p className="text-sm text-gray-500">
+              Fee Status
+            </p>
 
             <h2 className="mt-3 text-xl font-bold capitalize text-[#173e31]">
               {student.feeStatus.toLowerCase()}
@@ -262,7 +465,7 @@ export default async function StudentDashboard() {
           </div>
         </section>
 
-        {/* Courses */}
+        {/* Registered Categories and Subjects */}
         <section id="courses" className="mb-10 scroll-mt-8">
           <div className="mb-5">
             <h2 className="text-xl font-bold text-[#173e31]">
@@ -270,37 +473,95 @@ export default async function StudentDashboard() {
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Your currently assigned learning programme.
+              Your registered categories and selected subjects.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <span className="rounded-full bg-[#edf4ef] px-3 py-1 text-xs font-semibold text-[#28734f]">
-                  Enrolled Course
-                </span>
+          {categoryRegistrations.length > 0 ? (
+            <div className="space-y-5">
+              {categoryRegistrations.map((registration) => (
+                <div
+                  key={registration.id}
+                  className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"
+                >
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <div>
+                      <span className="rounded-full bg-[#edf4ef] px-3 py-1 text-xs font-semibold text-[#28734f]">
+                        {categoryLabels[registration.category]}
+                      </span>
 
-                <h3 className="mt-4 text-xl font-bold text-[#173e31]">
-                  {courseDisplayName}
-                </h3>
+                      <h3 className="mt-4 text-lg font-bold text-[#173e31]">
+                        {categoryLabels[registration.category]}
+                      </h3>
 
-                <p className="mt-2 text-sm text-gray-500">
-                  Tutor: {tutorName}
-                </p>
-              </div>
+                      <p className="mt-2 break-all text-sm text-gray-500">
+                        Matric Number:{" "}
+                        <span className="font-semibold text-[#173e31]">
+                          {registration.matricNumber}
+                        </span>
+                      </p>
+                    </div>
 
-              <div className="rounded-xl bg-[#f7f8f2] px-5 py-4">
-                <p className="text-xs text-gray-500">
-                  Course Level
-                </p>
+                    <div className="rounded-xl bg-[#f7f8f2] px-5 py-4">
+                      <p className="text-xs text-gray-500">
+                        Registered Subjects
+                      </p>
 
-                <p className="mt-1 font-semibold text-[#173e31]">
-                  {enrolledCourse?.level ?? "To be assigned"}
-                </p>
-              </div>
+                      <p className="mt-1 font-semibold text-[#173e31]">
+                        {registration.enrollments.length}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 space-y-3">
+                    {registration.enrollments.length > 0 ? (
+                      registration.enrollments.map((enrollment) => (
+                        <div
+                          key={enrollment.id}
+                          className="rounded-xl border border-gray-100 p-4"
+                        >
+                          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                            <div>
+                              <h4 className="font-semibold text-[#173e31]">
+                                {enrollment.course.name}
+                              </h4>
+
+                              <p className="mt-1 text-sm text-gray-500">
+                                Tutor:{" "}
+                                {enrollment.course.tutor ??
+                                  "To be assigned"}
+                              </p>
+                            </div>
+
+                            <div className="text-sm text-gray-500">
+                              {enrollment.course.level}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+                        No subjects have been assigned to this category yet.
+                        Please contact the administrator.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          ) : (
+            <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h3 className="font-semibold text-[#173e31]">
+                No category registration found
+              </h3>
+
+              <p className="mt-2 text-sm leading-6 text-gray-500">
+                Your existing course information is{" "}
+                {student.course}. Please contact the administrator
+                to complete your category registration.
+              </p>
+            </div>
+          )}
         </section>
 
         {/* Learning Progress */}
@@ -383,7 +644,7 @@ export default async function StudentDashboard() {
                   <StudentIdCard
                     fullName={student.fullName}
                     matricNumber={matricNumber}
-                    course={courseDisplayName}
+                    course={primarySubjectNames}
                     email={student.email}
                     phone={student.phone}
                     status={student.status}
@@ -394,6 +655,14 @@ export default async function StudentDashboard() {
                     Your passport is approved, but the photograph
                     could not be loaded. Please refresh the page or
                     contact the administrator.
+                  </p>
+                )}
+
+                {categoryRegistrations.length > 1 && (
+                  <p className="mt-4 text-xs leading-5 text-gray-500">
+                    This ID card displays your first registered
+                    category. Your other category registrations have
+                    their own matric numbers.
                   </p>
                 )}
               </>
@@ -429,7 +698,7 @@ export default async function StudentDashboard() {
 
             <div>
               <p className="text-sm text-gray-500">Email Address</p>
-              <p className="mt-1 font-semibold text-[#173e31]">
+              <p className="mt-1 break-all font-semibold text-[#173e31]">
                 {student.email}
               </p>
             </div>
@@ -456,16 +725,20 @@ export default async function StudentDashboard() {
             </div>
 
             <div>
-              <p className="text-sm text-gray-500">Course</p>
+              <p className="text-sm text-gray-500">Registered Categories</p>
               <p className="mt-1 font-semibold text-[#173e31]">
-                {courseDisplayName}
+                {categoryRegistrations.length > 0
+                  ? categoryRegistrations
+                      .map((item) => categoryLabels[item.category])
+                      .join(", ")
+                  : "Not assigned"}
               </p>
             </div>
 
             <div>
               <p className="text-sm text-gray-500">Matric Number</p>
-              <p className="mt-1 font-semibold text-[#173e31]">
-                {student.matricNumber}
+              <p className="mt-1 break-all font-semibold text-[#173e31]">
+                {matricNumber}
               </p>
             </div>
           </div>

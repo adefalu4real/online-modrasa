@@ -2,7 +2,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { assignMatricNumber } from "@/lib/matric-number";
+import { assignCategoryMatricNumber } from "@/lib/matric-number";
+import { CourseCategory } from "@/generated/prisma/client";
+
+const validCategories = Object.values(CourseCategory);
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -24,8 +27,7 @@ export async function GET(request: Request) {
 
   const supabase = await createClient();
 
-  const { error } =
-    await supabase.auth.exchangeCodeForSession(code);
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
     console.error("Session exchange error:", error);
@@ -51,19 +53,43 @@ export async function GET(request: Request) {
   const phone = metadata.phone;
   const guardianName = metadata.guardianName;
   const guardianPhone = metadata.guardianPhone;
-  const course = metadata.course;
+  const category = metadata.category;
+  const subjectIds = metadata.subjectIds;
   const lecturerGender = metadata.lecturerGender;
   const notes = metadata.notes;
 
+  // Validate the basic registration information.
   if (
     typeof fullName !== "string" ||
     typeof phone !== "string" ||
     typeof guardianName !== "string" ||
-    typeof guardianPhone !== "string" ||
-    typeof course !== "string"
+    typeof guardianPhone !== "string"
   ) {
     return NextResponse.redirect(
       `${origin}/complete-registration`
+    );
+  }
+
+  // Validate the selected category.
+  if (
+    typeof category !== "string" ||
+    !validCategories.includes(category as CourseCategory)
+  ) {
+    return NextResponse.redirect(
+      `${origin}/complete-registration?error=invalid_category`
+    );
+  }
+
+  const selectedCategory = category as CourseCategory;
+
+  // Validate the selected subject IDs.
+  if (
+    !Array.isArray(subjectIds) ||
+    subjectIds.length === 0 ||
+    !subjectIds.every((id): id is string => typeof id === "string")
+  ) {
+    return NextResponse.redirect(
+      `${origin}/complete-registration?error=no_subjects`
     );
   }
 
@@ -75,7 +101,38 @@ export async function GET(request: Request) {
         : "NO_PREFERENCE";
 
   try {
-    // Save or update the student record.
+    // Confirm that every selected subject is active
+    // and belongs to the selected category.
+    const selectedCourses = await prisma.course.findMany({
+      where: {
+        id: { in: subjectIds },
+        category: selectedCategory,
+        status: "ACTIVE",
+      },
+      select: {
+        id: true,
+        name: true,
+      },
+    });
+
+    // Reject invalid, inactive, or mismatched subjects.
+    if (
+      selectedCourses.length !== subjectIds.length ||
+      new Set(subjectIds).size !== subjectIds.length
+    ) {
+      return NextResponse.redirect(
+        `${origin}/complete-registration?error=invalid_subjects`
+      );
+    }
+
+    // Preserve the order in which the student selected subjects.
+    const orderedCourses = subjectIds.map((id) =>
+      selectedCourses.find((course) => course.id === id)!
+    );
+
+    const primaryCourse = orderedCourses[0];
+
+    // Create or update the student record.
     const student = await prisma.student.upsert({
       where: {
         email: user.email.toLowerCase(),
@@ -87,7 +144,7 @@ export async function GET(request: Request) {
         phone,
         guardianName,
         guardianPhone,
-        course,
+        course: primaryCourse.name,
         lecturerGender: gender,
         notes: typeof notes === "string" ? notes : null,
       },
@@ -99,20 +156,48 @@ export async function GET(request: Request) {
         phone,
         guardianName,
         guardianPhone,
-        course,
+        course: primaryCourse.name,
         lecturerGender: gender,
         notes: typeof notes === "string" ? notes : null,
       },
     });
 
-    // Assign a permanent matric number.
-    const matricNumber = await assignMatricNumber(
+    // Generate or retrieve this student's category matric number.
+    const matricNumber = await assignCategoryMatricNumber(
       student.id,
-      student.course
+      selectedCategory
     );
 
-    console.log("Student registration successful:", matricNumber);
+    // Retrieve the category registration.
+    const categoryRegistration =
+      await prisma.categoryRegistration.findUnique({
+        where: {
+          studentId_category: {
+            studentId: student.id,
+            category: selectedCategory,
+          },
+        },
+      });
 
+    if (!categoryRegistration) {
+      throw new Error("Category registration could not be created.");
+    }
+
+    // Save all selected subjects under this category.
+    await prisma.subjectEnrollment.createMany({
+      data: orderedCourses.map((course) => ({
+        categoryRegistrationId: categoryRegistration.id,
+        courseId: course.id,
+      })),
+      skipDuplicates: true,
+    });
+
+    console.log("Student registration successful:", {
+      studentId: student.id,
+      category: selectedCategory,
+      matricNumber,
+      subjects: orderedCourses.map((course) => course.name),
+    });
   } catch (error) {
     console.error("Student registration error:", error);
 

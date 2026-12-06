@@ -310,6 +310,7 @@ export type StudentWhereInput = {
   passportStatus?: Prisma.EnumPassportStatusFilter<"Student"> | $Enums.PassportStatus
   passportReviewNote?: Prisma.StringNullableFilter<"Student"> | string | null
   passportReviewedAt?: Prisma.DateTimeNullableFilter<"Student"> | Date | string | null
+  categoryRegistrations?: Prisma.CategoryRegistrationListRelationFilter
 }
 
 export type StudentOrderByWithRelationInput = {
@@ -334,6 +335,7 @@ export type StudentOrderByWithRelationInput = {
   passportStatus?: Prisma.SortOrder
   passportReviewNote?: Prisma.SortOrderInput | Prisma.SortOrder
   passportReviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  categoryRegistrations?: Prisma.CategoryRegistrationOrderByRelationAggregateInput
 }
 
 export type StudentWhereUniqueInput = Prisma.AtLeast<{
@@ -361,6 +363,7 @@ export type StudentWhereUniqueInput = Prisma.AtLeast<{
   passportStatus?: Prisma.EnumPassportStatusFilter<"Student"> | $Enums.PassportStatus
   passportReviewNote?: Prisma.StringNullableFilter<"Student"> | string | null
   passportReviewedAt?: Prisma.DateTimeNullableFilter<"Student"> | Date | string | null
+  categoryRegistrations?: Prisma.CategoryRegistrationListRelationFilter
 }, "id" | "matricNumber" | "authUserId" | "email">
 
 export type StudentOrderByWithAggregationInput = {
@@ -439,6 +442,7 @@ export type StudentCreateInput = {
   passportStatus?: $Enums.PassportStatus
   passportReviewNote?: string | null
   passportReviewedAt?: Date | string | null
+  categoryRegistrations?: Prisma.CategoryRegistrationCreateNestedManyWithoutStudentInput
 }
 
 export type StudentUncheckedCreateInput = {
@@ -463,6 +467,7 @@ export type StudentUncheckedCreateInput = {
   passportStatus?: $Enums.PassportStatus
   passportReviewNote?: string | null
   passportReviewedAt?: Date | string | null
+  categoryRegistrations?: Prisma.CategoryRegistrationUncheckedCreateNestedManyWithoutStudentInput
 }
 
 export type StudentUpdateInput = {
@@ -487,6 +492,7 @@ export type StudentUpdateInput = {
   passportStatus?: Prisma.EnumPassportStatusFieldUpdateOperationsInput | $Enums.PassportStatus
   passportReviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passportReviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  categoryRegistrations?: Prisma.CategoryRegistrationUpdateManyWithoutStudentNestedInput
 }
 
 export type StudentUncheckedUpdateInput = {
@@ -511,6 +517,7 @@ export type StudentUncheckedUpdateInput = {
   passportStatus?: Prisma.EnumPassportStatusFieldUpdateOperationsInput | $Enums.PassportStatus
   passportReviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passportReviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  categoryRegistrations?: Prisma.CategoryRegistrationUncheckedUpdateManyWithoutStudentNestedInput
 }
 
 export type StudentCreateManyInput = {
@@ -657,6 +664,11 @@ export type StudentMinOrderByAggregateInput = {
   passportReviewedAt?: Prisma.SortOrder
 }
 
+export type StudentScalarRelationFilter = {
+  is?: Prisma.StudentWhereInput
+  isNot?: Prisma.StudentWhereInput
+}
+
 export type StringFieldUpdateOperationsInput = {
   set?: string
 }
@@ -689,6 +701,161 @@ export type NullableDateTimeFieldUpdateOperationsInput = {
   set?: Date | string | null
 }
 
+export type StudentCreateNestedOneWithoutCategoryRegistrationsInput = {
+  create?: Prisma.XOR<Prisma.StudentCreateWithoutCategoryRegistrationsInput, Prisma.StudentUncheckedCreateWithoutCategoryRegistrationsInput>
+  connectOrCreate?: Prisma.StudentCreateOrConnectWithoutCategoryRegistrationsInput
+  connect?: Prisma.StudentWhereUniqueInput
+}
+
+export type StudentUpdateOneRequiredWithoutCategoryRegistrationsNestedInput = {
+  create?: Prisma.XOR<Prisma.StudentCreateWithoutCategoryRegistrationsInput, Prisma.StudentUncheckedCreateWithoutCategoryRegistrationsInput>
+  connectOrCreate?: Prisma.StudentCreateOrConnectWithoutCategoryRegistrationsInput
+  upsert?: Prisma.StudentUpsertWithoutCategoryRegistrationsInput
+  connect?: Prisma.StudentWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.StudentUpdateToOneWithWhereWithoutCategoryRegistrationsInput, Prisma.StudentUpdateWithoutCategoryRegistrationsInput>, Prisma.StudentUncheckedUpdateWithoutCategoryRegistrationsInput>
+}
+
+export type StudentCreateWithoutCategoryRegistrationsInput = {
+  id?: string
+  matricNumber?: string | null
+  authUserId?: string | null
+  fullName: string
+  email: string
+  phone: string
+  guardianName: string
+  guardianPhone: string
+  guardianEmail?: string | null
+  course: string
+  lecturerGender?: $Enums.LecturerGender
+  notes?: string | null
+  status?: $Enums.StudentStatus
+  feeStatus?: $Enums.FeeStatus
+  attendance?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  passportPath?: string | null
+  passportStatus?: $Enums.PassportStatus
+  passportReviewNote?: string | null
+  passportReviewedAt?: Date | string | null
+}
+
+export type StudentUncheckedCreateWithoutCategoryRegistrationsInput = {
+  id?: string
+  matricNumber?: string | null
+  authUserId?: string | null
+  fullName: string
+  email: string
+  phone: string
+  guardianName: string
+  guardianPhone: string
+  guardianEmail?: string | null
+  course: string
+  lecturerGender?: $Enums.LecturerGender
+  notes?: string | null
+  status?: $Enums.StudentStatus
+  feeStatus?: $Enums.FeeStatus
+  attendance?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  passportPath?: string | null
+  passportStatus?: $Enums.PassportStatus
+  passportReviewNote?: string | null
+  passportReviewedAt?: Date | string | null
+}
+
+export type StudentCreateOrConnectWithoutCategoryRegistrationsInput = {
+  where: Prisma.StudentWhereUniqueInput
+  create: Prisma.XOR<Prisma.StudentCreateWithoutCategoryRegistrationsInput, Prisma.StudentUncheckedCreateWithoutCategoryRegistrationsInput>
+}
+
+export type StudentUpsertWithoutCategoryRegistrationsInput = {
+  update: Prisma.XOR<Prisma.StudentUpdateWithoutCategoryRegistrationsInput, Prisma.StudentUncheckedUpdateWithoutCategoryRegistrationsInput>
+  create: Prisma.XOR<Prisma.StudentCreateWithoutCategoryRegistrationsInput, Prisma.StudentUncheckedCreateWithoutCategoryRegistrationsInput>
+  where?: Prisma.StudentWhereInput
+}
+
+export type StudentUpdateToOneWithWhereWithoutCategoryRegistrationsInput = {
+  where?: Prisma.StudentWhereInput
+  data: Prisma.XOR<Prisma.StudentUpdateWithoutCategoryRegistrationsInput, Prisma.StudentUncheckedUpdateWithoutCategoryRegistrationsInput>
+}
+
+export type StudentUpdateWithoutCategoryRegistrationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  matricNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  course?: Prisma.StringFieldUpdateOperationsInput | string
+  lecturerGender?: Prisma.EnumLecturerGenderFieldUpdateOperationsInput | $Enums.LecturerGender
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
+  feeStatus?: Prisma.EnumFeeStatusFieldUpdateOperationsInput | $Enums.FeeStatus
+  attendance?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  passportPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportStatus?: Prisma.EnumPassportStatusFieldUpdateOperationsInput | $Enums.PassportStatus
+  passportReviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportReviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+export type StudentUncheckedUpdateWithoutCategoryRegistrationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  matricNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianName?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  guardianEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  course?: Prisma.StringFieldUpdateOperationsInput | string
+  lecturerGender?: Prisma.EnumLecturerGenderFieldUpdateOperationsInput | $Enums.LecturerGender
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
+  feeStatus?: Prisma.EnumFeeStatusFieldUpdateOperationsInput | $Enums.FeeStatus
+  attendance?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  passportPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportStatus?: Prisma.EnumPassportStatusFieldUpdateOperationsInput | $Enums.PassportStatus
+  passportReviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passportReviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+
+/**
+ * Count Type StudentCountOutputType
+ */
+
+export type StudentCountOutputType = {
+  categoryRegistrations: number
+}
+
+export type StudentCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  categoryRegistrations?: boolean | StudentCountOutputTypeCountCategoryRegistrationsArgs
+}
+
+/**
+ * StudentCountOutputType without action
+ */
+export type StudentCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the StudentCountOutputType
+   */
+  select?: Prisma.StudentCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * StudentCountOutputType without action
+ */
+export type StudentCountOutputTypeCountCategoryRegistrationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CategoryRegistrationWhereInput
+}
 
 
 export type StudentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -713,6 +880,8 @@ export type StudentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   passportStatus?: boolean
   passportReviewNote?: boolean
   passportReviewedAt?: boolean
+  categoryRegistrations?: boolean | Prisma.Student$categoryRegistrationsArgs<ExtArgs>
+  _count?: boolean | Prisma.StudentCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["student"]>
 
 export type StudentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -788,10 +957,18 @@ export type StudentSelectScalar = {
 }
 
 export type StudentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "matricNumber" | "authUserId" | "fullName" | "email" | "phone" | "guardianName" | "guardianPhone" | "guardianEmail" | "course" | "lecturerGender" | "notes" | "status" | "feeStatus" | "attendance" | "createdAt" | "updatedAt" | "passportPath" | "passportStatus" | "passportReviewNote" | "passportReviewedAt", ExtArgs["result"]["student"]>
+export type StudentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  categoryRegistrations?: boolean | Prisma.Student$categoryRegistrationsArgs<ExtArgs>
+  _count?: boolean | Prisma.StudentCountOutputTypeDefaultArgs<ExtArgs>
+}
+export type StudentIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type StudentIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
 
 export type $StudentPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Student"
-  objects: {}
+  objects: {
+    categoryRegistrations: Prisma.$CategoryRegistrationPayload<ExtArgs>[]
+  }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     matricNumber: string | null
@@ -1208,6 +1385,7 @@ readonly fields: StudentFieldRefs;
  */
 export interface Prisma__StudentClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  categoryRegistrations<T extends Prisma.Student$categoryRegistrationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Student$categoryRegistrationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CategoryRegistrationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1275,6 +1453,10 @@ export type StudentFindUniqueArgs<ExtArgs extends runtime.Types.Extensions.Inter
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
+  /**
    * Filter, which Student to fetch.
    */
   where: Prisma.StudentWhereUniqueInput
@@ -1293,6 +1475,10 @@ export type StudentFindUniqueOrThrowArgs<ExtArgs extends runtime.Types.Extension
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
+  /**
    * Filter, which Student to fetch.
    */
   where: Prisma.StudentWhereUniqueInput
@@ -1310,6 +1496,10 @@ export type StudentFindFirstArgs<ExtArgs extends runtime.Types.Extensions.Intern
    * Omit specific fields from the Student
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
   /**
    * Filter, which Student to fetch.
    */
@@ -1359,6 +1549,10 @@ export type StudentFindFirstOrThrowArgs<ExtArgs extends runtime.Types.Extensions
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
+  /**
    * Filter, which Student to fetch.
    */
   where?: Prisma.StudentWhereInput
@@ -1406,6 +1600,10 @@ export type StudentFindManyArgs<ExtArgs extends runtime.Types.Extensions.Interna
    * Omit specific fields from the Student
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
   /**
    * Filter, which Students to fetch.
    */
@@ -1455,6 +1653,10 @@ export type StudentCreateArgs<ExtArgs extends runtime.Types.Extensions.InternalA
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
+  /**
    * The data needed to create a Student.
    */
   data: Prisma.XOR<Prisma.StudentCreateInput, Prisma.StudentUncheckedCreateInput>
@@ -1502,6 +1704,10 @@ export type StudentUpdateArgs<ExtArgs extends runtime.Types.Extensions.InternalA
    * Omit specific fields from the Student
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
   /**
    * The data needed to update a Student.
    */
@@ -1569,6 +1775,10 @@ export type StudentUpsertArgs<ExtArgs extends runtime.Types.Extensions.InternalA
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
+  /**
    * The filter to search for the Student to update in case it exists.
    */
   where: Prisma.StudentWhereUniqueInput
@@ -1595,6 +1805,10 @@ export type StudentDeleteArgs<ExtArgs extends runtime.Types.Extensions.InternalA
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
+  /**
    * Filter which Student to delete.
    */
   where: Prisma.StudentWhereUniqueInput
@@ -1615,6 +1829,30 @@ export type StudentDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inter
 }
 
 /**
+ * Student.categoryRegistrations
+ */
+export type Student$categoryRegistrationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CategoryRegistration
+   */
+  select?: Prisma.CategoryRegistrationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CategoryRegistration
+   */
+  omit?: Prisma.CategoryRegistrationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CategoryRegistrationInclude<ExtArgs> | null
+  where?: Prisma.CategoryRegistrationWhereInput
+  orderBy?: Prisma.CategoryRegistrationOrderByWithRelationInput | Prisma.CategoryRegistrationOrderByWithRelationInput[]
+  cursor?: Prisma.CategoryRegistrationWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CategoryRegistrationScalarFieldEnum | Prisma.CategoryRegistrationScalarFieldEnum[]
+}
+
+/**
  * Student without action
  */
 export type StudentDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1626,4 +1864,8 @@ export type StudentDefaultArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * Omit specific fields from the Student
    */
   omit?: Prisma.StudentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.StudentInclude<ExtArgs> | null
 }

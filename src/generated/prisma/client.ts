@@ -51,3 +51,13 @@ export type Student = Prisma.StudentModel
  * 
  */
 export type Course = Prisma.CourseModel
+/**
+ * Model CategoryRegistration
+ * 
+ */
+export type CategoryRegistration = Prisma.CategoryRegistrationModel
+/**
+ * Model SubjectEnrollment
+ * 
+ */
+export type SubjectEnrollment = Prisma.SubjectEnrollmentModel

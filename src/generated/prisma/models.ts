@@ -10,4 +10,6 @@
  */
 export type * from './models/Student'
 export type * from './models/Course'
+export type * from './models/CategoryRegistration'
+export type * from './models/SubjectEnrollment'
 export type * from './commonInputTypes'

@@ -52,7 +52,9 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   Student: 'Student',
-  Course: 'Course'
+  Course: 'Course',
+  CategoryRegistration: 'CategoryRegistration',
+  SubjectEnrollment: 'SubjectEnrollment'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -102,6 +104,7 @@ export const CourseScalarFieldEnum = {
   id: 'id',
   name: 'name',
   slug: 'slug',
+  category: 'category',
   description: 'description',
   level: 'level',
   tutor: 'tutor',
@@ -115,6 +118,28 @@ export const CourseScalarFieldEnum = {
 } as const
 
 export type CourseScalarFieldEnum = (typeof CourseScalarFieldEnum)[keyof typeof CourseScalarFieldEnum]
+
+
+export const CategoryRegistrationScalarFieldEnum = {
+  id: 'id',
+  studentId: 'studentId',
+  category: 'category',
+  matricNumber: 'matricNumber',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CategoryRegistrationScalarFieldEnum = (typeof CategoryRegistrationScalarFieldEnum)[keyof typeof CategoryRegistrationScalarFieldEnum]
+
+
+export const SubjectEnrollmentScalarFieldEnum = {
+  id: 'id',
+  categoryRegistrationId: 'categoryRegistrationId',
+  courseId: 'courseId',
+  createdAt: 'createdAt'
+} as const
+
+export type SubjectEnrollmentScalarFieldEnum = (typeof SubjectEnrollmentScalarFieldEnum)[keyof typeof SubjectEnrollmentScalarFieldEnum]
 
 
 export const SortOrder = {

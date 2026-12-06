@@ -21,17 +21,28 @@ import {
   Users,
   MessageSquare,
   Clock3,
+  BookMarked,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 
 type GenderPreference = "male" | "female" | "no-preference";
 
+type CourseCategory =
+  | "ARABIC_LANGUAGE"
+  | "QURAN_STUDIES"
+  | "ISLAMIC_STUDIES";
+
 type CourseOption = {
   id: string;
   name: string;
   slug: string;
+  category: CourseCategory | null;
+  description: string | null;
   level: string;
+  tutor: string | null;
+  fee: number | string;
+  duration: string | null;
 };
 
 type FormData = {
@@ -40,11 +51,32 @@ type FormData = {
   phone: string;
   guardianName: string;
   guardianPhone: string;
-  course: string;
   lecturerGender: GenderPreference;
   notes: string;
   password: string;
 };
+
+const categoryOptions: {
+  value: CourseCategory;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "ARABIC_LANGUAGE",
+    label: "Arabic Language",
+    description: "Develop your Arabic speaking, reading and writing skills.",
+  },
+  {
+    value: "QURAN_STUDIES",
+    label: "Quran Studies",
+    description: "Learn Quran recitation, Tajweed and memorisation.",
+  },
+  {
+    value: "ISLAMIC_STUDIES",
+    label: "Islamic Studies",
+    description: "Study Fiqh, Aqeedah, Hadith, Seerah and more.",
+  },
+];
 
 const initialFormData: FormData = {
   fullName: "",
@@ -52,7 +84,6 @@ const initialFormData: FormData = {
   phone: "",
   guardianName: "",
   guardianPhone: "",
-  course: "",
   lecturerGender: "no-preference",
   notes: "",
   password: "",
@@ -60,6 +91,24 @@ const initialFormData: FormData = {
 
 const inputClass =
   "w-full rounded-xl border border-[#e6e9e4] bg-[#fafbf9] py-3.5 pl-11 pr-4 text-sm text-[#173d30] outline-none transition-all placeholder:text-gray-400 hover:border-[#b9cbbd] focus:border-[#176344] focus:bg-white focus:ring-4 focus:ring-[#176344]/10";
+
+function getCategoryFromParam(
+  value: string | null
+): CourseCategory | null {
+  if (!value) return null;
+
+  const normalized = value.toUpperCase().replace(/-/g, "_");
+
+  if (
+    normalized === "ARABIC_LANGUAGE" ||
+    normalized === "QURAN_STUDIES" ||
+    normalized === "ISLAMIC_STUDIES"
+  ) {
+    return normalized;
+  }
+
+  return null;
+}
 
 type FieldProps = {
   label: string;
@@ -137,7 +186,9 @@ function Field({
 
 export default function RegisterForm() {
   const searchParams = useSearchParams();
+
   const preSelectedCourse = searchParams.get("course");
+  const preSelectedCategory = searchParams.get("category");
 
   const [formData, setFormData] =
     useState<FormData>(initialFormData);
@@ -145,6 +196,12 @@ export default function RegisterForm() {
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState("");
+
+  const [selectedCategory, setSelectedCategory] =
+    useState<CourseCategory | "">("");
+
+  const [selectedSubjectIds, setSelectedSubjectIds] =
+    useState<string[]>([]);
 
   const [errors, setErrors] =
     useState<Record<string, string>>({});
@@ -165,13 +222,20 @@ export default function RegisterForm() {
         });
 
         if (!response.ok) {
-          throw new Error("Unable to load available courses.");
+          throw new Error("Unable to load available subjects.");
         }
 
         const data: CourseOption[] = await response.json();
 
         if (!cancelled) {
           setCourses(data);
+
+          const categoryFromUrl =
+            getCategoryFromParam(preSelectedCategory);
+
+          if (categoryFromUrl) {
+            setSelectedCategory(categoryFromUrl);
+          }
 
           if (preSelectedCourse) {
             const matchedCourse = data.find(
@@ -180,19 +244,17 @@ export default function RegisterForm() {
                 course.slug === preSelectedCourse
             );
 
-            if (matchedCourse) {
-              setFormData((prev) => ({
-                ...prev,
-                course: matchedCourse.id,
-              }));
+            if (matchedCourse?.category) {
+              setSelectedCategory(matchedCourse.category);
+              setSelectedSubjectIds([matchedCourse.id]);
             }
           }
         }
       } catch (error) {
         if (!cancelled) {
-          console.error("Course loading failed:", error);
+          console.error("Subject loading failed:", error);
           setCoursesError(
-            "We couldn't load courses. Please refresh the page."
+            "We couldn't load subjects. Please refresh the page."
           );
         }
       } finally {
@@ -207,11 +269,17 @@ export default function RegisterForm() {
     return () => {
       cancelled = true;
     };
-  }, [preSelectedCourse]);
+  }, [preSelectedCategory, preSelectedCourse]);
 
-  const selectedCourse = courses.find(
-    (course) => course.id === formData.course
+  const availableSubjects = courses.filter(
+    (course) => course.category === selectedCategory
   );
+
+  const selectedSubjects = availableSubjects.filter((course) =>
+    selectedSubjectIds.includes(course.id)
+  );
+
+  const selectedFirstSubject = selectedSubjects[0];
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -233,45 +301,81 @@ export default function RegisterForm() {
     }
   };
 
+  const handleCategoryChange = (value: string) => {
+    setSelectedCategory(value as CourseCategory);
+    setSelectedSubjectIds([]);
+
+    setErrors((prev) => ({
+      ...prev,
+      category: "",
+      subjects: "",
+    }));
+  };
+
+  const handleSubjectToggle = (subjectId: string) => {
+    setSelectedSubjectIds((prev) =>
+      prev.includes(subjectId)
+        ? prev.filter((id) => id !== subjectId)
+        : [...prev, subjectId]
+    );
+
+    setErrors((prev) => ({
+      ...prev,
+      subjects: "",
+    }));
+  };
+
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
+    if (!selectedCategory) {
+      newErrors.category = "Please select a category.";
+    }
+
+    if (selectedSubjectIds.length === 0) {
+      newErrors.subjects = "Please select at least one subject.";
+    } else {
+      const validSelectedSubjects = courses.filter(
+        (course) =>
+          course.category === selectedCategory &&
+          selectedSubjectIds.includes(course.id)
+      );
+
+      if (validSelectedSubjects.length !== selectedSubjectIds.length) {
+        newErrors.subjects =
+          "One or more selected subjects are no longer available. Please review your selection.";
+      }
+    }
+
     if (!formData.fullName.trim()) {
-      newErrors.fullName = "Please enter your full name";
+      newErrors.fullName = "Please enter your full name.";
     }
 
     if (!formData.email.trim()) {
-      newErrors.email = "Email address is required";
+      newErrors.email = "Email address is required.";
     } else if (
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)
     ) {
-      newErrors.email = "Enter a valid email address";
+      newErrors.email = "Enter a valid email address.";
     }
 
     if (!formData.phone.trim()) {
-      newErrors.phone = "Phone number is required";
-    }
-
-    if (!formData.course) {
-      newErrors.course = "Please select a course";
-    } else if (!selectedCourse) {
-      newErrors.course =
-        "This course is no longer available. Please select another course.";
+      newErrors.phone = "Phone number is required.";
     }
 
     if (!formData.guardianName.trim()) {
-      newErrors.guardianName = "Guardian name is required";
+      newErrors.guardianName = "Guardian name is required.";
     }
 
     if (!formData.guardianPhone.trim()) {
-      newErrors.guardianPhone = "Guardian phone is required";
+      newErrors.guardianPhone = "Guardian phone is required.";
     }
 
     if (!formData.password.trim()) {
-      newErrors.password = "Password is required";
+      newErrors.password = "Password is required.";
     } else if (formData.password.length < 8) {
       newErrors.password =
-        "Password must be at least 8 characters";
+        "Password must be at least 8 characters.";
     }
 
     setErrors(newErrors);
@@ -291,6 +395,8 @@ export default function RegisterForm() {
     try {
       const supabase = createClient();
 
+      const firstSubject = selectedSubjects[0];
+
       const { error } = await supabase.auth.signUp({
         email: formData.email.trim().toLowerCase(),
         password: formData.password,
@@ -305,8 +411,15 @@ export default function RegisterForm() {
             phone: formData.phone.trim(),
             guardianName: formData.guardianName.trim(),
             guardianPhone: formData.guardianPhone.trim(),
-            course: selectedCourse?.name ?? "",
-            courseId: selectedCourse?.id ?? "",
+
+            // New category-based registration details
+            category: selectedCategory,
+            subjectIds: selectedSubjectIds,
+
+            // Retained for compatibility with the existing dashboard
+            course: firstSubject?.name ?? "",
+            courseId: firstSubject?.id ?? "",
+
             lecturerGender: formData.lecturerGender,
             notes: formData.notes.trim(),
           },
@@ -380,6 +493,11 @@ export default function RegisterForm() {
     </div>
   );
 
+  const selectedCategoryLabel =
+    categoryOptions.find(
+      (category) => category.value === selectedCategory
+    )?.label ?? "Not selected";
+
   if (submitted) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f6f8f4] px-5 py-16">
@@ -400,8 +518,29 @@ export default function RegisterForm() {
             Thank you, {formData.fullName}. We have received your
             registration for{" "}
             <strong className="text-[#176344]">
-              {selectedCourse?.name ?? "your selected course"}
-            </strong>.
+              {selectedCategoryLabel}
+            </strong>
+            {" "}with the following subjects:
+          </p>
+
+          <div className="mt-5 rounded-2xl bg-[#f6f8f4] p-5 text-left">
+            <ul className="space-y-2">
+              {selectedSubjects.map((subject) => (
+                <li
+                  key={subject.id}
+                  className="flex items-center gap-2 text-sm font-semibold text-[#173d30]"
+                >
+                  <CheckCircle2
+                    size={16}
+                    className="shrink-0 text-[#176344]"
+                  />
+                  {subject.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <p className="mt-5 text-sm leading-7 text-gray-500">
             Please check your email and click the verification
             link to complete your registration.
           </p>
@@ -562,8 +701,9 @@ export default function RegisterForm() {
             </h2>
 
             <p className="mt-3 text-sm leading-7 text-gray-500">
-              Complete the information below to get started.
-              Fields marked with an asterisk are required.
+              Choose one learning category and select the subjects
+              you wish to study. You can select more than one subject
+              within your chosen category.
             </p>
           </div>
 
@@ -575,16 +715,16 @@ export default function RegisterForm() {
               <section>
                 <SectionHeading
                   number="01"
-                  title="Choose Your Course"
-                  description="Select the programme you want to enrol in."
+                  title="Choose Your Category"
+                  description="Select the main programme you want to enrol in."
                 />
 
                 <div>
                   <label
-                    htmlFor="course"
+                    htmlFor="category"
                     className="mb-2 block text-sm font-semibold text-[#344b40]"
                   >
-                    Available Courses
+                    Learning Category
                     <span className="ml-1 text-red-500">*</span>
                   </label>
 
@@ -595,51 +735,58 @@ export default function RegisterForm() {
                     />
 
                     <select
-                      id="course"
-                      name="course"
-                      value={formData.course}
-                      onChange={handleChange}
+                      id="category"
+                      value={selectedCategory}
+                      onChange={(e) =>
+                        handleCategoryChange(e.target.value)
+                      }
                       required
-                      disabled={coursesLoading || courses.length === 0}
+                      disabled={coursesLoading || !!coursesError}
                       className={`${inputClass} appearance-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`}
                     >
                       <option value="">
                         {coursesLoading
-                          ? "Loading courses..."
-                          : courses.length === 0
-                            ? "No active courses available"
-                            : "Select a course"}
+                          ? "Loading categories..."
+                          : "Select a learning category"}
                       </option>
 
-                      {courses.map((course) => (
-                        <option key={course.id} value={course.id}>
-                          {course.name} ({course.level})
+                      {categoryOptions.map((category) => (
+                        <option
+                          key={category.value}
+                          value={category.value}
+                        >
+                          {category.label}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  {coursesError && (
+                  {errors.category && (
                     <p className="mt-2 text-xs text-red-500">
-                      {coursesError}
-                    </p>
-                  )}
-
-                  {!coursesLoading &&
-                    !coursesError &&
-                    courses.length === 0 && (
-                      <p className="mt-2 text-xs text-amber-700">
-                        There are currently no active courses. Please
-                        check back later.
-                      </p>
-                    )}
-
-                  {errors.course && (
-                    <p className="mt-2 text-xs text-red-500">
-                      {errors.course}
+                      {errors.category}
                     </p>
                   )}
                 </div>
+
+                {selectedCategory && (
+                  <div className="mt-5 rounded-2xl border border-[#e5ece5] bg-[#f8faf7] p-4">
+                    <p className="text-sm font-bold text-[#173d30]">
+                      {
+                        categoryOptions.find(
+                          (item) => item.value === selectedCategory
+                        )?.label
+                      }
+                    </p>
+
+                    <p className="mt-1 text-xs leading-6 text-gray-500">
+                      {
+                        categoryOptions.find(
+                          (item) => item.value === selectedCategory
+                        )?.description
+                      }
+                    </p>
+                  </div>
+                )}
               </section>
 
               <div className="border-t border-[#edf0eb]" />
@@ -647,6 +794,120 @@ export default function RegisterForm() {
               <section>
                 <SectionHeading
                   number="02"
+                  title="Select Your Subjects"
+                  description="Choose one or more active subjects in your selected category."
+                />
+
+                {!selectedCategory ? (
+                  <div className="rounded-2xl border border-dashed border-[#dce5dc] bg-[#fafbf9] p-6 text-center">
+                    <BookMarked
+                      size={28}
+                      className="mx-auto text-[#9aab9e]"
+                    />
+                    <p className="mt-3 text-sm font-semibold text-[#52675b]">
+                      Select a category first
+                    </p>
+                    <p className="mt-1 text-xs text-gray-400">
+                      Available subjects will appear here.
+                    </p>
+                  </div>
+                ) : coursesLoading ? (
+                  <div className="rounded-2xl bg-[#f8faf7] p-6 text-center text-sm text-gray-500">
+                    Loading available subjects...
+                  </div>
+                ) : availableSubjects.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-[#dce5dc] bg-[#fafbf9] p-6 text-center">
+                    <BookMarked
+                      size={28}
+                      className="mx-auto text-[#9aab9e]"
+                    />
+                    <p className="mt-3 text-sm font-semibold text-[#52675b]">
+                      No active subjects in this category yet
+                    </p>
+                    <p className="mt-1 text-xs leading-6 text-gray-400">
+                      Please choose another category or contact the
+                      Madrasah for assistance.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {availableSubjects.map((subject) => {
+                      const checked = selectedSubjectIds.includes(
+                        subject.id
+                      );
+
+                      return (
+                        <label
+                          key={subject.id}
+                          className={`flex cursor-pointer items-start gap-4 rounded-2xl border-2 p-4 transition-all ${
+                            checked
+                              ? "border-[#176344] bg-[#edf5ef]"
+                              : "border-[#e8ece6] bg-white hover:border-[#b8cbbd] hover:bg-[#fafcf9]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              handleSubjectToggle(subject.id)
+                            }
+                            className="mt-1 h-4 w-4 shrink-0 accent-[#176344]"
+                          />
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-bold text-[#173d30]">
+                                {subject.name}
+                              </span>
+
+                              {checked && (
+                                <span className="rounded-full bg-[#176344]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#176344]">
+                                  Selected
+                                </span>
+                              )}
+                            </div>
+
+                            {subject.description && (
+                              <p className="mt-1 text-xs leading-6 text-gray-500">
+                                {subject.description}
+                              </p>
+                            )}
+
+                            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
+                              {subject.level && (
+                                <span>{subject.level}</span>
+                              )}
+
+                              {subject.duration && (
+                                <span>{subject.duration}</span>
+                              )}
+                            </div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {selectedSubjectIds.length > 0 && (
+                  <p className="mt-3 text-xs font-semibold text-[#176344]">
+                    {selectedSubjectIds.length} subject
+                    {selectedSubjectIds.length === 1 ? "" : "s"} selected
+                  </p>
+                )}
+
+                {errors.subjects && (
+                  <p className="mt-2 text-xs text-red-500">
+                    {errors.subjects}
+                  </p>
+                )}
+              </section>
+
+              <div className="border-t border-[#edf0eb]" />
+
+              <section>
+                <SectionHeading
+                  number="03"
                   title="Lecturer Preference"
                   description="Choose your preferred lecturer."
                 />
@@ -711,7 +972,7 @@ export default function RegisterForm() {
 
               <section>
                 <SectionHeading
-                  number="03"
+                  number="04"
                   title="Student Information"
                   description="Tell us about the student."
                 />
@@ -766,7 +1027,7 @@ export default function RegisterForm() {
 
               <section>
                 <SectionHeading
-                  number="04"
+                  number="05"
                   title="Guardian Information"
                   description="Provide a parent or guardian's contact details."
                 />
@@ -799,7 +1060,7 @@ export default function RegisterForm() {
 
               <section>
                 <SectionHeading
-                  number="05"
+                  number="06"
                   title="Additional Information"
                   description="Anything else we should know?"
                 />
@@ -862,9 +1123,22 @@ export default function RegisterForm() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs text-gray-400">Selected Course</p>
+                  <p className="text-xs text-gray-400">
+                    Selected Category
+                  </p>
                   <p className="mt-1 text-sm font-semibold text-[#173d30]">
-                    {selectedCourse?.name ?? "Not selected"}
+                    {selectedCategoryLabel}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-gray-400">
+                    Selected Subjects
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-[#173d30]">
+                    {selectedSubjects.length > 0
+                      ? selectedSubjects.map((subject) => subject.name).join(", ")
+                      : "None selected"}
                   </p>
                 </div>
 
@@ -888,7 +1162,7 @@ export default function RegisterForm() {
                   </p>
                 </div>
 
-                <div>
+                <div className="sm:col-span-2">
                   <p className="text-xs text-gray-400">Email Address</p>
                   <p className="mt-1 break-all text-sm font-semibold text-[#173d30]">
                     {formData.email || "Not provided"}
@@ -909,8 +1183,8 @@ export default function RegisterForm() {
                   disabled={
                     isSubmitting ||
                     coursesLoading ||
-                    courses.length === 0 ||
-                    !!coursesError
+                    !!coursesError ||
+                    courses.length === 0
                   }
                   className="group flex items-center justify-center gap-3 rounded-xl bg-[#176344] px-7 py-4 text-sm font-bold text-white shadow-lg shadow-[#176344]/20 transition-all hover:-translate-y-0.5 hover:bg-[#104c33] hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
                 >
