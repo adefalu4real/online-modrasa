@@ -13,6 +13,8 @@ const links = [
   { href: "/dashboard/courses", label: "Courses" },
   { href: "/dashboard/classes", label: "Class schedule" },
   { href: "/dashboard/passports", label: "Passport Verification" },
+  { href: "/dashboard/announcements", label: "Announcements" },
+  { href: "/dashboard/inquiries", label: "Inquiries" },
 ];
 
 export default function Sidebar() {
@@ -48,10 +50,12 @@ export default function Sidebar() {
         <Image
           src="/images/noorul-ilm-logo.png"
           alt="Noorul Ilm Online Madrasah"
-          width={180}
-          height={135}
+          width={64}
+          height={64}
           priority
-          className="mx-auto h-auto w-full max-w-[170px] object-contain"
+          
+          className="h-14 w-14 rounded-full object-contain"
+                                      
         />
 
         <p className="mt-2 text-xs text-[#d9bd78]">

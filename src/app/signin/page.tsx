@@ -1,10 +1,10 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Eye,
   EyeOff,
@@ -15,16 +15,31 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
-export default function SignInPage() {
+const queryErrorMap: Record<string, string> = {
+  missing_code: "The verification link is missing a code. Please try signing in or request a new link.",
+  verification_failed: "Email verification failed or expired. Please try again.",
+  user_not_found: "We could not find your user account.",
+};
+
+function SignInContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabase = createClient();
+
+  const isRegistered = searchParams.get("registered") === "1";
+  const queryError = searchParams.get("error");
+  const initialQueryError = queryError ? queryErrorMap[queryError] ?? "" : "";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState(initialQueryError);
+  const [message, setMessage] = useState(
+    isRegistered
+      ? "Email verified! You can now sign in to your Student Portal."
+      : ""
+  );
 
   const inputClass =
     "w-full rounded-xl border border-[#e4e5dc] bg-white py-3 pl-11 pr-4 text-sm text-[#26352d] outline-none transition focus:border-[#668c62] focus:ring-2 focus:ring-[#668c62]/10";
@@ -62,7 +77,8 @@ async function handleSignIn(e: FormEvent<HTMLFormElement>) {
       return;
     }
 
-    window.location.href = "/auth/redirect";
+    router.replace("/auth/redirect");
+    router.refresh();
   } catch (error) {
     console.error("Sign-in error:", error);
     setError("Unable to sign in. Please try again.");
@@ -304,5 +320,19 @@ async function handleSignIn(e: FormEvent<HTMLFormElement>) {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[#f7f8f2]">
+          <p className="text-sm text-[#173e31]">Loading sign-in...</p>
+        </main>
+      }
+    >
+      <SignInContent />
+    </Suspense>
   );
 }

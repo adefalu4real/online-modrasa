@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/auth/admin";
+import { assignCategoryMatricNumber } from "@/lib/matric-number";
 
 const studentStatuses = ["TRIAL", "ACTIVE", "PAUSED"] as const;
 
@@ -129,6 +130,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const rawCourse = body.course.trim();
+    const matchedCourse = await prisma.course.findFirst({
+      where: {
+        OR: [{ id: rawCourse }, { name: rawCourse }, { slug: rawCourse }],
+      },
+      select: { id: true, name: true, category: true },
+    });
+
     const student = await prisma.student.create({
       data: {
         fullName: body.fullName.trim(),
@@ -140,7 +149,7 @@ export async function POST(request: Request) {
           typeof body.guardianEmail === "string"
             ? body.guardianEmail.trim() || null
             : null,
-        course: body.course.trim(),
+        course: matchedCourse ? matchedCourse.name : rawCourse,
         lecturerGender,
         notes:
           typeof body.notes === "string"
@@ -148,6 +157,29 @@ export async function POST(request: Request) {
             : null,
       },
     });
+
+    if (matchedCourse?.category) {
+      await assignCategoryMatricNumber(student.id, matchedCourse.category);
+      const registration = await prisma.categoryRegistration.findUnique({
+        where: {
+          studentId_category: {
+            studentId: student.id,
+            category: matchedCourse.category,
+          },
+        },
+      });
+      if (registration) {
+        await prisma.subjectEnrollment.createMany({
+          data: [
+            {
+              categoryRegistrationId: registration.id,
+              courseId: matchedCourse.id,
+            },
+          ],
+          skipDuplicates: true,
+        });
+      }
+    }
 
     return NextResponse.json(student, { status: 201 });
   } catch (error) {
@@ -333,6 +365,22 @@ export async function PATCH(request: Request) {
       }
 
       data.feeStatus = feeStatus;
+    }
+
+    // Update attendance
+    if ("attendance" in body) {
+      if (
+        typeof body.attendance !== "string" ||
+        !body.attendance.trim() ||
+        body.attendance.trim().length > 40
+      ) {
+        return NextResponse.json(
+          { error: "Enter a valid attendance value (e.g. 95% or —)." },
+          { status: 400 }
+        );
+      }
+
+      data.attendance = body.attendance.trim();
     }
 
     // Update notes

@@ -8,11 +8,13 @@ import {
   Plus,
   Search,
   Pencil,
+  Trash2,
   X,
   Users,
   GraduationCap,
   RefreshCw,
 } from "lucide-react";
+import { COURSE_CATEGORIES, getCategoryLabel } from "@/lib/courses";
 
 type CourseCategory =
   | "ARABIC_LANGUAGE"
@@ -33,29 +35,15 @@ type Course = {
   syllabusProgress: number;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
+  _count?: {
+    subjectEnrollments: number;
+  };
 };
 
-const categories: { value: CourseCategory; label: string }[] = [
-  {
-    value: "ARABIC_LANGUAGE",
-    label: "Arabic Language",
-  },
-  {
-    value: "QURAN_STUDIES",
-    label: "Quran Studies",
-  },
-  {
-    value: "ISLAMIC_STUDIES",
-    label: "Islamic Studies",
-  },
-];
-
-function getCategoryLabel(category: CourseCategory | null) {
-  return (
-    categories.find((item) => item.value === category)?.label ??
-    "Category not assigned"
-  );
-}
+const categories = COURSE_CATEGORIES.map((category) => ({
+  value: category.value,
+  label: category.label,
+}));
 
 const emptyForm = {
   name: "",
@@ -83,32 +71,49 @@ export default function CoursesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const loadCourses = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await fetch("/api/admin/courses");
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Unable to load subjects");
-      }
-
-      setCourses(data.courses ?? []);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to load subjects"
-      );
-    } finally {
-      setLoading(false);
-    }
+  const loadCourses = useCallback(() => {
+    setRefreshKey((value) => value + 1);
   }, []);
 
   useEffect(() => {
-    void loadCourses();
-  }, [loadCourses]);
+    let cancelled = false;
+
+    async function fetchCourses() {
+      try {
+        const response = await fetch("/api/admin/courses", {
+          cache: "no-store",
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to load subjects");
+        }
+
+        if (!cancelled) {
+          setCourses(data.courses ?? []);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Unable to load subjects"
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void fetchCourses();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
 
   function openAddForm() {
     setForm(emptyForm);
@@ -171,7 +176,7 @@ export default function CoursesPage() {
 
       setSuccess(data.message || "Subject saved successfully");
       closeForm();
-      await loadCourses();
+      loadCourses();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to save subject"
@@ -208,10 +213,44 @@ export default function CoursesPage() {
         `${course.name} is now ${nextStatus.toLowerCase()}.`
       );
 
-      await loadCourses();
+      loadCourses();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to update subject"
+      );
+    }
+  }
+
+  async function deleteCourse(course: Course) {
+    if (
+      !window.confirm(
+        `Delete "${course.name}"? This only works if no students are enrolled.`
+      )
+    ) {
+      return;
+    }
+
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch("/api/admin/courses", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: course.id }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to delete subject");
+      }
+
+      setSuccess(data.message || "Subject deleted successfully.");
+      loadCourses();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to delete subject"
       );
     }
   }
@@ -417,7 +456,8 @@ export default function CoursesPage() {
                     Duration: {course.duration || "Not specified"}
                   </p>
                   <p className="text-[#5d6a66] dark:text-[#93a39e]">
-                    Capacity: {course.capacity} students
+                    Enrolled: {course._count?.subjectEnrollments ?? 0} /{" "}
+                    {course.capacity} students
                   </p>
                 </div>
 
@@ -459,6 +499,17 @@ export default function CoursesPage() {
                       ? "Deactivate"
                       : "Activate"}
                   </button>
+
+                  {(course._count?.subjectEnrollments ?? 0) === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void deleteCourse(course)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
+                    >
+                      <Trash2 size={13} />
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

@@ -91,10 +91,60 @@ model Course {
   updatedAt        DateTime       @updatedAt
 
   subjectEnrollments SubjectEnrollment[]
+  classSchedules     ClassSchedule[]
 
   @@index([status])
   @@index([category, status])
   @@map("courses")
+}
+
+model Announcement {
+  id          String          @id @default(uuid()) @db.Uuid
+  title       String
+  body        String
+  category    CourseCategory?
+  pinned      Boolean         @default(false)
+  isPublished Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([isPublished, pinned, createdAt])
+  @@map("announcements")
+}
+
+model ClassSchedule {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  courseId    String?  @db.Uuid
+  tutor       String?
+  dayOfWeek   Int
+  startTime   String
+  endTime     String?
+  meetingLink String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([dayOfWeek, startTime])
+  @@index([courseId])
+  @@map("class_schedules")
+}
+
+model ContactMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String
+  phone     String?
+  subject   String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([isRead, createdAt])
+  @@map("contact_messages")
 }
 
 model CategoryRegistration {

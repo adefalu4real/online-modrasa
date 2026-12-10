@@ -1,6 +1,14 @@
 export type Status = "active" | "trial" | "paused";
 export type Fee = "paid" | "due" | "overdue";
-export type Student = { name: string; course: string; status: Status; fee: Fee; att: string };
+
+export type Student = {
+  id: string;
+  name: string;
+  course: string;
+  status: Status;
+  fee: Fee;
+  att: string;
+};
 
 export const courses = [
   { id: "qaida", name: "Noorani Qaida", tutor: "Ustadh Bilal", cap: 20, level: "Beginner", taught: 72 },
@@ -11,12 +19,7 @@ export const courses = [
 ];
 
 export const initialStudents: Student[] = [
-  { name: "Aisha Rahman", course: "qaida", status: "active", fee: "paid", att: "98%" },
-  { name: "Yusuf Khan", course: "hifz", status: "active", fee: "paid", att: "95%" },
-  { name: "Zainab Ali", course: "tajweed", status: "active", fee: "due", att: "91%" },
-  { name: "Omar Farooq", course: "arabic", status: "trial", fee: "due", att: "88%" },
-  { name: "Maryam Siddiqui", course: "qaida", status: "active", fee: "paid", att: "100%" },
-  { name: "Ibrahim Hassan", course: "fiqh", status: "paused", fee: "overdue", att: "62%" },
+
 ];
 
 export const todaySchedule = [

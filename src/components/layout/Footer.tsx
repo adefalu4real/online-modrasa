@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
-import { BookOpen, Mail, MapPin } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { BookOpen, Mail } from "lucide-react";
+import Image from "next/image";
+
+const subscribe = () => () => {};
 
 export default function Footer() {
-  const [year, setYear] = useState(0);
-
-  useEffect(() => {
-    setYear(new Date().getFullYear());
-  }, []);
+  const year = useSyncExternalStore(
+    subscribe,
+    () => new Date().getFullYear(),
+    () => 2026
+  );
 
   return (
     <footer className="footer">
@@ -17,10 +20,18 @@ export default function Footer() {
         <div className="footer-grid">
           <div>
             <div className="flex items-center gap-3">
-              <BookOpen size={30} className="text-[#C5A45D]" />
-              <h2 className="text-2xl font-bold">
-                Online Madrasah
-              </h2>
+             <Image
+                                       src="/images/noorul-ilm-logo.png"
+                                       alt="Noorul Ilm Online Madrasah logo"
+                                       width={64}
+                                       height={64}
+                                       className="h-14 w-14 rounded-full object-contain"
+                                       priority
+                                     />
+              <p className="text-sm font-bold uppercase tracking-wider text-[#173e31]">
+                Noorul Ilm
+              </p>
+              <p className="text-xs text-[#a78642]">Online Madrasah</p>
             </div>
 
             <p className="mt-4 max-w-sm">
@@ -31,7 +42,9 @@ export default function Footer() {
 
             <p className="mt-4 flex items-center gap-2">
               <Mail size={16} className="text-[#C5A45D]" />
-              Contact us through our contact page.
+              <Link href="/contact" className="underline underline-offset-4 hover:text-white">
+                Contact us through our contact page.
+              </Link>
             </p>
           </div>
 
@@ -43,6 +56,7 @@ export default function Footer() {
               <Link href="/courses">Our Courses</Link>
               <Link href="/how-it-works">How It Works</Link>
               <Link href="/contact">Contact</Link>
+              <Link href="/signin">Student &amp; Admin Sign In</Link>
             </div>
           </div>
 
@@ -64,7 +78,7 @@ export default function Footer() {
 
         <div className="footer-bottom flex flex-wrap justify-between gap-3">
           <span>
-            {"©"} {year} Online Madrasah.
+            {"©"} {year} Noorul Ilm Online Madrasah.
             All rights reserved.
           </span>
 

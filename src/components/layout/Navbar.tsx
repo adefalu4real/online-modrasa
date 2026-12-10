@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Menu, X, BookOpen } from "lucide-react";
+import Image from "next/image";
 
 const links = [
   { name: "Home", href: "/" },
@@ -20,13 +21,23 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 bg-white shadow-sm">
       <nav className="container flex min-h-[78px] items-center justify-between gap-5">
         <Link href="/" className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#064E3B] text-white">
-            <BookOpen size={24} />
-          </span>
+         
+            <Image
+                          src="/images/noorul-ilm-logo.png"
+                          alt="Noorul Ilm Online Madrasah logo"
+                          width={64}
+                          height={64}
+                          className="h-14 w-14 rounded-full object-contain"
+                          priority
+                        />
+          
 
           <span>
             <span className="block text-xl font-bold text-[#064E3B]">
-              Online Madrasah
+              <p className="text-sm font-bold uppercase tracking-wider text-[#173e31]">
+                Noorul Ilm
+              </p>
+              <p className="text-xs text-[#a78642]">Online Madrasah</p>
             </span>
             <span className="text-[10px] uppercase tracking-[2px] text-[#C5A45D]">
               Learn • Grow • Practice
@@ -48,10 +59,10 @@ export default function Navbar() {
 
         <div className="hidden items-center gap-3 lg:flex">
           <Link
-            href="/login"
+            href="/signin"
             className="text-sm font-bold text-[#064E3B] hover:text-[#0B6B50]"
           >
-            Login
+            Sign In
           </Link>
 
           <Link href="/register" className="primary-btn">
@@ -87,11 +98,11 @@ export default function Navbar() {
             <hr className="border-gray-100" />
 
             <Link
-              href="/login"
+              href="/signin"
               onClick={() => setOpen(false)}
               className="font-bold text-[#064E3B]"
             >
-              Login
+              Sign In
             </Link>
 
             <Link

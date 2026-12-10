@@ -1,4 +1,4 @@
-
+import { Suspense } from "react";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -11,18 +11,16 @@ import {
   assignMatricNumber,
 } from "@/lib/matric-number";
 import { CourseCategory } from "@/generated/prisma/client";
+import { DAY_NAMES, getCategoryLabel } from "@/lib/courses";
 
 import PassportUpload from "@/components/student/passportUpload";
 import StudentSidebar from "@/components/student/studentSidebar";
-import StudentIdCard from "@/components/student/studendtIdPdf";
+import StudentSettings from "@/components/student/StudentSettings";
+import StudentEnrollModal from "@/components/student/StudentEnrollModal";
+import StudentIdSection from "@/components/student/StudentIdSection";
+import StudentDashboardLoading from "./loading";
 
 const validCategories = Object.values(CourseCategory);
-
-const categoryLabels: Record<CourseCategory, string> = {
-  ARABIC_LANGUAGE: "Arabic Language",
-  QURAN_STUDIES: "Quran Studies",
-  ISLAMIC_STUDIES: "Islamic Studies",
-};
 
 function isCourseCategory(value: unknown): value is CourseCategory {
   return (
@@ -31,7 +29,7 @@ function isCourseCategory(value: unknown): value is CourseCategory {
   );
 }
 
-export default async function StudentDashboard() {
+async function StudentDashboardContent() {
   await connection();
 
   const supabase = await createClient();
@@ -72,14 +70,7 @@ export default async function StudentDashboard() {
       typeof guardianName !== "string" ||
       typeof guardianPhone !== "string"
     ) {
-      return (
-        <main className="p-8">
-          <h1 className="text-xl font-bold">
-            Registration information incomplete
-          </h1>
-          <p>Please contact the administrator.</p>
-        </main>
-      );
+      redirect("/complete-registration");
     }
 
     let selectedCourse = null;
@@ -101,25 +92,7 @@ export default async function StudentDashboard() {
     }
 
     if (!selectedCourse || selectedCourse.status !== "ACTIVE") {
-      return (
-        <main className="flex min-h-screen items-center justify-center bg-[#f7f8f2] px-5">
-          <div className="w-full max-w-lg rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
-            <p className="text-sm font-semibold uppercase tracking-wider text-[#a78642]">
-              NOORUL ILM ONLINE MADRASAH
-            </p>
-
-            <h1 className="mt-4 text-2xl font-bold text-[#173e31]">
-              Course unavailable
-            </h1>
-
-            <p className="mt-3 leading-7 text-gray-600">
-              The course selected during your registration is no longer
-              available for new enrolments. Please contact the Madrasah
-              administrator for assistance.
-            </p>
-          </div>
-        </main>
-      );
+      redirect("/complete-registration?error=invalid_subjects");
     }
 
     const gender =
@@ -165,6 +138,8 @@ export default async function StudentDashboard() {
               slug: true,
               level: true,
               tutor: true,
+              duration: true,
+              syllabusProgress: true,
               status: true,
             },
           },
@@ -176,12 +151,7 @@ export default async function StudentDashboard() {
     },
   });
 
-  /*
-   * Compatibility and recovery:
-   * Older students may have a Student record but no category registration.
-   * We try to create one from the new registration metadata first.
-   * If that is unavailable, we use their existing course record.
-   */
+  // Compatibility and recovery for older student records.
   if (categoryRegistrations.length === 0) {
     let recoveryCategory: CourseCategory | null = null;
     let recoverySubjectIds: string[] = [];
@@ -191,23 +161,16 @@ export default async function StudentDashboard() {
 
       if (
         Array.isArray(metadata.subjectIds) &&
-        metadata.subjectIds.every(
-          (id: unknown) => typeof id === "string"
-        )
+        metadata.subjectIds.every((id: unknown) => typeof id === "string")
       ) {
         recoverySubjectIds = metadata.subjectIds;
       }
     }
 
-    // Fallback for students registered under the previous single-course system.
     if (!recoveryCategory) {
       const oldCourse = await prisma.course.findFirst({
         where: {
-          OR: [
-            { name: student.course },
-            { slug: student.course },
-          
-          ],
+          OR: [{ name: student.course }, { slug: student.course }],
         },
       });
 
@@ -221,10 +184,7 @@ export default async function StudentDashboard() {
       if (recoverySubjectIds.length === 0) {
         const oldCourse = await prisma.course.findFirst({
           where: {
-            OR: [
-              { name: student.course },
-              { slug: student.course },
-            ],
+            OR: [{ name: student.course }, { slug: student.course }],
             category: recoveryCategory,
             status: "ACTIVE",
           },
@@ -241,9 +201,7 @@ export default async function StudentDashboard() {
           category: recoveryCategory,
           status: "ACTIVE",
         },
-        select: {
-          id: true,
-        },
+        select: { id: true },
       });
 
       if (
@@ -251,20 +209,16 @@ export default async function StudentDashboard() {
         recoveryCourses.length === recoverySubjectIds.length &&
         new Set(recoverySubjectIds).size === recoverySubjectIds.length
       ) {
-        const matricNumber = await assignCategoryMatricNumber(
-          student.id,
-          recoveryCategory
-        );
+        await assignCategoryMatricNumber(student.id, recoveryCategory);
 
-        const registration =
-          await prisma.categoryRegistration.findUnique({
-            where: {
-              studentId_category: {
-                studentId: student.id,
-                category: recoveryCategory,
-              },
+        const registration = await prisma.categoryRegistration.findUnique({
+          where: {
+            studentId_category: {
+              studentId: student.id,
+              category: recoveryCategory,
             },
-          });
+          },
+        });
 
         if (registration) {
           await prisma.subjectEnrollment.createMany({
@@ -275,16 +229,10 @@ export default async function StudentDashboard() {
             skipDuplicates: true,
           });
         }
-
-        console.log(
-          "Student category registration recovered:",
-          matricNumber
-        );
       }
     }
   }
 
-  // Fetch registrations again after any recovery.
   categoryRegistrations = await prisma.categoryRegistration.findMany({
     where: {
       studentId: student.id,
@@ -299,6 +247,8 @@ export default async function StudentDashboard() {
               slug: true,
               level: true,
               tutor: true,
+              duration: true,
+              syllabusProgress: true,
               status: true,
             },
           },
@@ -310,32 +260,29 @@ export default async function StudentDashboard() {
     },
   });
 
-  // Legacy fallback for students who do not yet have a category registration.
   const legacyMatricNumber =
     categoryRegistrations.length === 0
       ? student.matricNumber ??
         (await assignMatricNumber(student.id, student.course))
       : student.matricNumber;
 
-  // The first category registration is used for the current ID card.
   const primaryRegistration = categoryRegistrations[0] ?? null;
 
   const matricNumber =
-    primaryRegistration?.matricNumber ??
-    legacyMatricNumber ??
-    "Not assigned";
+    primaryRegistration?.matricNumber ?? legacyMatricNumber ?? "Not assigned";
 
-  const primarySubjects =
-    primaryRegistration?.enrollments ?? [];
+  const primarySubjects = primaryRegistration?.enrollments ?? [];
 
-  const allSubjects = categoryRegistrations.flatMap(
-    (registration) =>
-      registration.enrollments.map((enrollment) => ({
-        ...enrollment,
-        category: registration.category,
-        matricNumber: registration.matricNumber,
-      }))
+  const allSubjects = categoryRegistrations.flatMap((registration) =>
+    registration.enrollments.map((enrollment) => ({
+      ...enrollment,
+      category: registration.category,
+      matricNumber: registration.matricNumber,
+    }))
   );
+
+  const enrolledCourseIds = allSubjects.map((item) => item.course.id);
+  const registeredCategories = categoryRegistrations.map((r) => r.category);
 
   const primarySubjectNames =
     primarySubjects.length > 0
@@ -343,19 +290,79 @@ export default async function StudentDashboard() {
       : student.course;
 
   const primaryCategoryLabel = primaryRegistration
-    ? categoryLabels[primaryRegistration.category]
+    ? getCategoryLabel(primaryRegistration.category)
     : "Not assigned";
+
+  const idCardOptions =
+    categoryRegistrations.length > 0
+      ? categoryRegistrations.map((registration) => ({
+          id: registration.id,
+          categoryLabel: getCategoryLabel(registration.category),
+          matricNumber: registration.matricNumber,
+          subjectNames:
+            registration.enrollments.length > 0
+              ? registration.enrollments.map((e) => e.course.name).join(", ")
+              : student.course,
+        }))
+      : [
+          {
+            id: "legacy",
+            categoryLabel: primaryCategoryLabel,
+            matricNumber,
+            subjectNames: primarySubjectNames,
+          },
+        ];
+
+  const [activeCourses, schedules, announcements] = await Promise.all([
+    prisma.course.findMany({
+      where: { status: "ACTIVE" },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        level: true,
+        duration: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+    prisma.classSchedule.findMany({
+      where: {
+        isActive: true,
+        OR: [
+          ...(enrolledCourseIds.length > 0
+            ? [{ courseId: { in: enrolledCourseIds } }]
+            : []),
+          { courseId: null },
+        ],
+      },
+      include: {
+        course: {
+          select: { name: true, tutor: true },
+        },
+      },
+      orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
+    }),
+    prisma.announcement.findMany({
+      where: {
+        isPublished: true,
+        OR: [
+          { category: null },
+          ...(registeredCategories.length > 0
+            ? [{ category: { in: registeredCategories } }]
+            : []),
+        ],
+      },
+      orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
+      take: 10,
+    }),
+  ]);
 
   // Generate a temporary secure URL for the approved passport photograph.
   let passportUrl: string | null = null;
 
-  if (
-    student.passportStatus === "APPROVED" &&
-    student.passportPath
-  ) {
+  if (student.passportStatus === "APPROVED" && student.passportPath) {
     try {
       const adminClient = createAdminClient();
-
       const { data, error } = await adminClient.storage
         .from("student-passports")
         .createSignedUrl(student.passportPath, 600);
@@ -376,7 +383,7 @@ export default async function StudentDashboard() {
 
       <main className="mx-auto max-w-7xl p-5 sm:p-8 lg:p-10">
         {/* Dashboard Header */}
-        <section id="overview" className="mb-10">
+        <section id="overview" className="mb-10 scroll-mt-8">
           <div className="mb-6 flex items-center gap-4">
             <Image
               src="/images/noorul-ilm-logo.png"
@@ -391,9 +398,7 @@ export default async function StudentDashboard() {
               <p className="text-sm font-bold uppercase tracking-wider text-[#173e31]">
                 Noorul Ilm
               </p>
-              <p className="text-xs text-[#a78642]">
-                Online Madrasah
-              </p>
+              <p className="text-xs text-[#a78642]">Online Madrasah</p>
             </div>
           </div>
 
@@ -402,79 +407,74 @@ export default async function StudentDashboard() {
           </p>
 
           <h1 className="mt-3 text-2xl font-bold text-[#173e31] sm:text-3xl">
-            Assalamu Alaikum, {student.fullName}
+            Assalamu Alaikum, {student.fullName.toLocaleUpperCase()}
           </h1>
 
           <p className="mt-2 text-gray-600">
-            Welcome to your student dashboard. Continue your journey
-            of learning and growing in Islamic knowledge.
+            Welcome to your student dashboard. Continue your journey of learning
+            and growing in Islamic knowledge.
           </p>
         </section>
 
         {/* Summary Cards */}
         <section className="mb-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">
-              Matric Number
-            </p>
-
+            <p className="text-sm text-gray-500">Matric Number</p>
             <h2 className="mt-3 break-all text-lg font-bold text-[#173e31]">
               {matricNumber}
             </h2>
-
             <p className="mt-2 text-xs text-gray-500">
               Category-specific student identification
             </p>
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">
-              My Category
-            </p>
-
+            <p className="text-sm text-gray-500">My Category</p>
             <h2 className="mt-3 text-lg font-bold text-[#173e31]">
               {primaryCategoryLabel}
             </h2>
-
             <p className="mt-2 text-sm text-gray-500">
               {categoryRegistrations.length} registered{" "}
-              {categoryRegistrations.length === 1
-                ? "category"
-                : "categories"}
+              {categoryRegistrations.length === 1 ? "category" : "categories"}
             </p>
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">
-              Account Status
-            </p>
-
+            <p className="text-sm text-gray-500">Account Status</p>
             <h2 className="mt-3 text-xl font-bold capitalize text-[#173e31]">
               {student.status.toLowerCase()}
             </h2>
+            <p className="mt-2 text-xs text-gray-500">
+              Attendance: {student.attendance}
+            </p>
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">
-              Fee Status
-            </p>
-
+            <p className="text-sm text-gray-500">Fee Status</p>
             <h2 className="mt-3 text-xl font-bold capitalize text-[#173e31]">
               {student.feeStatus.toLowerCase()}
             </h2>
+            <p className="mt-2 text-xs text-gray-500">
+              {allSubjects.length}{" "}
+              {allSubjects.length === 1 ? "subject" : "subjects"} enrolled
+            </p>
           </div>
         </section>
 
         {/* Registered Categories and Subjects */}
         <section id="courses" className="mb-10 scroll-mt-8">
-          <div className="mb-5">
-            <h2 className="text-xl font-bold text-[#173e31]">
-              My Courses
-            </h2>
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold text-[#173e31]">My Courses</h2>
+              <p className="mt-1 text-sm text-gray-500">
+                Your registered categories and selected subjects.
+              </p>
+            </div>
 
-            <p className="mt-1 text-sm text-gray-500">
-              Your registered categories and selected subjects.
-            </p>
+            <StudentEnrollModal
+              activeCourses={activeCourses}
+              enrolledCourseIds={enrolledCourseIds}
+            />
           </div>
 
           {categoryRegistrations.length > 0 ? (
@@ -487,11 +487,11 @@ export default async function StudentDashboard() {
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div>
                       <span className="rounded-full bg-[#edf4ef] px-3 py-1 text-xs font-semibold text-[#28734f]">
-                        {categoryLabels[registration.category]}
+                        {getCategoryLabel(registration.category)}
                       </span>
 
                       <h3 className="mt-4 text-lg font-bold text-[#173e31]">
-                        {categoryLabels[registration.category]}
+                        {getCategoryLabel(registration.category)}
                       </h3>
 
                       <p className="mt-2 break-all text-sm text-gray-500">
@@ -506,7 +506,6 @@ export default async function StudentDashboard() {
                       <p className="text-xs text-gray-500">
                         Registered Subjects
                       </p>
-
                       <p className="mt-1 font-semibold text-[#173e31]">
                         {registration.enrollments.length}
                       </p>
@@ -528,13 +527,15 @@ export default async function StudentDashboard() {
 
                               <p className="mt-1 text-sm text-gray-500">
                                 Tutor:{" "}
-                                {enrollment.course.tutor ??
-                                  "To be assigned"}
+                                {enrollment.course.tutor ?? "To be assigned"}
                               </p>
                             </div>
 
                             <div className="text-sm text-gray-500">
                               {enrollment.course.level}
+                              {enrollment.course.duration
+                                ? ` · ${enrollment.course.duration}`
+                                : ""}
                             </div>
                           </div>
                         </div>
@@ -554,57 +555,185 @@ export default async function StudentDashboard() {
               <h3 className="font-semibold text-[#173e31]">
                 No category registration found
               </h3>
-
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                Your existing course information is{" "}
-                {student.course}. Please contact the administrator
-                to complete your category registration.
+                Your existing course information is {student.course}. Use the
+                &ldquo;Add Category or Subjects&rdquo; button above to complete
+                your category registration.
               </p>
             </div>
           )}
         </section>
 
+        {/* Class Schedule */}
+        <section id="schedule" className="mb-10 scroll-mt-8">
+          <h2 className="text-xl font-bold text-[#173e31]">Class Schedule</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Upcoming weekly class sessions for your enrolled subjects.
+          </p>
+
+          <div className="mt-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+            {schedules.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                No live sessions have been scheduled for your subjects yet. Check
+                back soon or contact your tutor.
+              </p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {schedules.map((session) => (
+                  <div
+                    key={session.id}
+                    className="rounded-xl border border-gray-100 bg-[#fafbf9] p-4"
+                  >
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#a78642]">
+                      {DAY_NAMES[session.dayOfWeek]} · {session.startTime}
+                      {session.endTime ? ` – ${session.endTime}` : ""}
+                    </p>
+                    <h3 className="mt-2 font-semibold text-[#173e31]">
+                      {session.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-gray-500">
+                      {session.course?.name ? `${session.course.name} · ` : ""}
+                      Tutor:{" "}
+                      {session.tutor ??
+                        session.course?.tutor ??
+                        "To be assigned"}
+                    </p>
+                    {session.notes && (
+                      <p className="mt-2 text-xs text-gray-500">
+                        {session.notes}
+                      </p>
+                    )}
+                    {session.meetingLink && (
+                      <a
+                        href={session.meetingLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-3 inline-block rounded-lg bg-[#173e31] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#245943]"
+                      >
+                        Join Classroom →
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* Learning Progress */}
-        <section className="mb-10">
+        <section id="progress" className="mb-10 scroll-mt-8">
           <h2 className="text-xl font-bold text-[#173e31]">
             Learning Progress
           </h2>
 
           <div className="mt-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <h3 className="font-semibold text-[#173e31]">
-              Your learning journey
-            </h3>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+              <div>
+                <h3 className="font-semibold text-[#173e31]">
+                  Syllabus &amp; Attendance Summary
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Progress across your currently enrolled subjects.
+                </p>
+              </div>
+              <span className="rounded-full bg-[#edf4ef] px-3.5 py-1.5 text-xs font-semibold text-[#173e31]">
+                Overall Attendance: {student.attendance}
+              </span>
+            </div>
 
-            <p className="mt-2 text-sm leading-6 text-gray-500">
-              Your completed lessons and learning progress will appear
-              here once lesson tracking is enabled.
-            </p>
+            {allSubjects.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                Enrol in a subject to view your syllabus progress here.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {allSubjects.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-gray-100 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <div>
+                        <span className="font-semibold text-[#173e31]">
+                          {item.course.name}
+                        </span>
+                        <span className="ml-2 text-xs text-gray-400">
+                          ({getCategoryLabel(item.category)})
+                        </span>
+                      </div>
+                      <span className="font-bold text-[#a78642]">
+                        {item.course.syllabusProgress}% completed
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-[#edf4ef]">
+                      <div
+                        className="h-full rounded-full bg-[#173e31]"
+                        style={{ width: `${item.course.syllabusProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
         {/* Announcements */}
-        <section className="mb-10">
-          <h2 className="text-xl font-bold text-[#173e31]">
-            Announcements
-          </h2>
+        <section id="announcements" className="mb-10 scroll-mt-8">
+          <h2 className="text-xl font-bold text-[#173e31]">Announcements</h2>
 
-          <div className="mt-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f7f1df] text-xl">
-                📢
+          <div className="mt-5 space-y-4">
+            {announcements.length === 0 ? (
+              <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f7f1df] text-xl">
+                    📢
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-[#173e31]">
+                      No new announcements
+                    </h3>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Important notices and updates from the Madrasah will
+                      appear here.
+                    </p>
+                  </div>
+                </div>
               </div>
+            ) : (
+              announcements.map((notice) => (
+                <article
+                  key={notice.id}
+                  className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {notice.pinned && (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                          Pinned
+                        </span>
+                      )}
+                      <span className="rounded-full bg-[#edf4ef] px-2.5 py-0.5 text-xs font-semibold text-[#173e31]">
+                        {notice.category
+                          ? getCategoryLabel(notice.category)
+                          : "General Notice"}
+                      </span>
+                    </div>
+                    <span className="text-xs text-gray-400">
+                      {new Date(notice.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
 
-              <div>
-                <h3 className="font-semibold text-[#173e31]">
-                  Stay updated
-                </h3>
-
-                <p className="mt-2 text-sm leading-6 text-gray-500">
-                  Important announcements and updates from the
-                  Madrasah will appear here.
-                </p>
-              </div>
-            </div>
+                  <h3 className="mt-3 font-semibold text-[#173e31]">
+                    {notice.title}
+                  </h3>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-600">
+                    {notice.body}
+                  </p>
+                </article>
+              ))
+            )}
           </div>
         </section>
 
@@ -622,9 +751,7 @@ export default async function StudentDashboard() {
 
         {/* Student ID Card */}
         <section id="student-id" className="mb-10 scroll-mt-8">
-          <h2 className="text-xl font-bold text-[#173e31]">
-            Student ID Card
-          </h2>
+          <h2 className="text-xl font-bold text-[#173e31]">Student ID Card</h2>
 
           <div className="mt-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
             {student.passportStatus === "APPROVED" ? (
@@ -633,36 +760,26 @@ export default async function StudentDashboard() {
                   <p className="font-semibold text-green-800">
                     Passport approved!
                   </p>
-
                   <p className="mt-1 text-sm text-green-700">
-                    Your passport has been verified. You are now
-                    eligible to access your digital student ID card.
+                    Your passport has been verified. You are now eligible to
+                    access your digital student ID card.
                   </p>
                 </div>
 
                 {passportUrl ? (
-                  <StudentIdCard
+                  <StudentIdSection
                     fullName={student.fullName}
-                    matricNumber={matricNumber}
-                    course={primarySubjectNames}
                     email={student.email}
                     phone={student.phone}
                     status={student.status}
                     passportUrl={passportUrl}
+                    options={idCardOptions}
                   />
                 ) : (
                   <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
-                    Your passport is approved, but the photograph
-                    could not be loaded. Please refresh the page or
-                    contact the administrator.
-                  </p>
-                )}
-
-                {categoryRegistrations.length > 1 && (
-                  <p className="mt-4 text-xs leading-5 text-gray-500">
-                    This ID card displays your first registered
-                    category. Your other category registrations have
-                    their own matric numbers.
+                    Your passport is approved, but the photograph could not be
+                    loaded. Please refresh the page or contact the
+                    administrator.
                   </p>
                 )}
               </>
@@ -671,11 +788,10 @@ export default async function StudentDashboard() {
                 <p className="font-semibold text-amber-800">
                   Student ID Card Locked
                 </p>
-
                 <p className="mt-2 text-sm leading-6 text-amber-700">
                   You must submit your passport photograph and receive
-                  administrator approval before you can access your
-                  student ID card.
+                  administrator approval before you can access your student ID
+                  card.
                 </p>
               </div>
             )}
@@ -684,9 +800,7 @@ export default async function StudentDashboard() {
 
         {/* Profile */}
         <section id="profile" className="mb-10 scroll-mt-8">
-          <h2 className="text-xl font-bold text-[#173e31]">
-            My Profile
-          </h2>
+          <h2 className="text-xl font-bold text-[#173e31]">My Profile</h2>
 
           <div className="mt-5 grid gap-4 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:grid-cols-2">
             <div>
@@ -711,6 +825,13 @@ export default async function StudentDashboard() {
             </div>
 
             <div>
+              <p className="text-sm text-gray-500">Lecturer Preference</p>
+              <p className="mt-1 font-semibold capitalize text-[#173e31]">
+                {student.lecturerGender.toLowerCase().replace("_", " ")}
+              </p>
+            </div>
+
+            <div>
               <p className="text-sm text-gray-500">Guardian Name</p>
               <p className="mt-1 font-semibold text-[#173e31]">
                 {student.guardianName}
@@ -725,20 +846,20 @@ export default async function StudentDashboard() {
             </div>
 
             <div>
-              <p className="text-sm text-gray-500">Registered Categories</p>
-              <p className="mt-1 font-semibold text-[#173e31]">
-                {categoryRegistrations.length > 0
-                  ? categoryRegistrations
-                      .map((item) => categoryLabels[item.category])
-                      .join(", ")
-                  : "Not assigned"}
+              <p className="text-sm text-gray-500">Guardian Email</p>
+              <p className="mt-1 break-all font-semibold text-[#173e31]">
+                {student.guardianEmail || "Not provided"}
               </p>
             </div>
 
             <div>
-              <p className="text-sm text-gray-500">Matric Number</p>
-              <p className="mt-1 break-all font-semibold text-[#173e31]">
-                {matricNumber}
+              <p className="text-sm text-gray-500">Registered Categories</p>
+              <p className="mt-1 font-semibold text-[#173e31]">
+                {categoryRegistrations.length > 0
+                  ? categoryRegistrations
+                      .map((item) => getCategoryLabel(item.category))
+                      .join(", ")
+                  : "Not assigned"}
               </p>
             </div>
           </div>
@@ -746,22 +867,35 @@ export default async function StudentDashboard() {
 
         {/* Settings */}
         <section id="settings" className="mb-10 scroll-mt-8">
-          <h2 className="text-xl font-bold text-[#173e31]">
-            Settings
-          </h2>
-
-          <div className="mt-5 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-600">
-              Account settings and preferences will be available here.
+          <div className="mb-5">
+            <h2 className="text-xl font-bold text-[#173e31]">Settings</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Manage your contact details, guardian information, and password.
             </p>
           </div>
+
+          <StudentSettings
+            initialPhone={student.phone}
+            initialGuardianName={student.guardianName}
+            initialGuardianPhone={student.guardianPhone}
+            initialGuardianEmail={student.guardianEmail ?? ""}
+            initialLecturerGender={student.lecturerGender}
+            initialNotes={student.notes ?? ""}
+          />
         </section>
 
         <footer className="border-t border-gray-200 py-6 text-center text-xs text-gray-500">
-          © {new Date().getFullYear()} Noorul Ilm Online Madrasah.
-          All rights reserved.
+          © 2026 Noorul Ilm Online Madrasah. All rights reserved.
         </footer>
       </main>
     </div>
+  );
+}
+
+export default function StudentDashboard() {
+  return (
+    <Suspense fallback={<StudentDashboardLoading />}>
+      <StudentDashboardContent />
+    </Suspense>
   );
 }

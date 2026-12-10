@@ -34,6 +34,13 @@ export async function GET() {
     }
 
     const courses = await prisma.course.findMany({
+      include: {
+        _count: {
+          select: {
+            subjectEnrollments: true,
+          },
+        },
+      },
       orderBy: { createdAt: "desc" },
     });
 
@@ -297,6 +304,48 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json(
       { error: "Failed to update subject" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    if (!(await isAdmin())) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const id = String(body.id ?? "").trim();
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "Subject ID is required" },
+        { status: 400 }
+      );
+    }
+
+    const enrollmentCount = await prisma.subjectEnrollment.count({
+      where: { courseId: id },
+    });
+
+    if (enrollmentCount > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "This subject has enrolled students. Deactivate it instead of deleting.",
+        },
+        { status: 409 }
+      );
+    }
+
+    await prisma.course.delete({ where: { id } });
+
+    return NextResponse.json({ message: "Subject deleted successfully" });
+  } catch (error) {
+    console.error("Delete subject error:", error);
+    return NextResponse.json(
+      { error: "Failed to delete subject" },
       { status: 500 }
     );
   }

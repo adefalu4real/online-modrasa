@@ -1,13 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
+
+const subscribe = () => () => {};
+
+function formatToday() {
+  return new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
 export function CurrentDate() {
-  const [date, setDate] = useState("");
+  const date = useSyncExternalStore(subscribe, formatToday, () => "");
 
-  useEffect(() => {
-    setDate(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
-  }, []);
-
-  return <span>{date}</span>;
+  return <span>{date || "\u00A0"}</span>;
 }

@@ -1,5 +1,5 @@
-
 "use client";
+
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Search,
@@ -11,7 +11,56 @@ import {
   User,
 } from "lucide-react";
 import { Card, PageHead, Pill } from "./ui";
-import { courseName, courses } from "./data";
+import { getCategoryLabel } from "@/lib/courses";
+
+type CourseOption = {
+  id: string;
+  name: string;
+  slug: string;
+  category: string | null;
+  status: string;
+};
+
+type RawEnrollmentRecord = {
+  id: string;
+  course: {
+    id: string;
+    name: string;
+    slug: string;
+    category: string | null;
+    tutor: string | null;
+    fee: number | string;
+    duration: string | null;
+    status: string;
+  };
+};
+
+type RawCategoryRegistrationRecord = {
+  id: string;
+  category: string;
+  matricNumber: string;
+  enrollments?: RawEnrollmentRecord[];
+};
+
+type RawStudentRecord = {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  guardianName: string;
+  guardianPhone: string;
+  guardianEmail?: string | null;
+  course: string;
+  lecturerGender: string;
+  status: string;
+  feeStatus: string;
+  attendance?: string | null;
+  notes?: string | null;
+  matricNumber?: string | null;
+  passportStatus?: string | null;
+  createdAt: string;
+  categoryRegistrations?: RawCategoryRegistrationRecord[];
+};
 
 type Student = {
   id: string;
@@ -34,19 +83,7 @@ type Student = {
     id: string;
     category: string;
     matricNumber: string;
-    enrollments: {
-      id: string;
-      course: {
-        id: string;
-        name: string;
-        slug: string;
-        category: string | null;
-        tutor: string | null;
-        fee: number | string;
-        duration: string | null;
-        status: string;
-      };
-    }[];
+    enrollments: RawEnrollmentRecord[];
   }[];
 };
 
@@ -61,7 +98,7 @@ const modalClass =
 const modalPanel =
   "my-auto max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-[#dfe4e0] bg-white p-5 shadow-2xl dark:border-[#26373a] dark:bg-[#152220]";
 
-function formatStudent(record: any): Student {
+function formatStudent(record: RawStudentRecord): Student {
   return {
     id: record.id,
     fullName: record.fullName,
@@ -82,7 +119,7 @@ function formatStudent(record: any): Student {
     passportStatus: record.passportStatus ?? "NOT_SUBMITTED",
     registeredAt: record.createdAt,
     categoryRegistrations: (record.categoryRegistrations ?? []).map(
-      (registration: any) => ({
+      (registration) => ({
         id: registration.id,
         category: registration.category,
         matricNumber: registration.matricNumber,
@@ -92,18 +129,9 @@ function formatStudent(record: any): Student {
   };
 }
 
-function categoryName(category: string) {
-  const names: Record<string, string> = {
-    ARABIC_LANGUAGE: "Arabic Language",
-    QURAN_STUDIES: "Quran Studies",
-    ISLAMIC_STUDIES: "Islamic Studies",
-  };
-
-  return names[category] || category.replaceAll("_", " ");
-}
-
 export default function StudentsTable() {
   const [students, setStudents] = useState<Student[]>([]);
+  const [availableCourses, setAvailableCourses] = useState<CourseOption[]>([]);
   const [q, setQ] = useState("");
   const [course, setCourse] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -123,22 +151,27 @@ export default function StudentsTable() {
     let cancelled = false;
 
     async function loadStudents() {
-      setLoading(true);
       setError("");
 
       try {
-        const response = await fetch("/api/student", {
-          cache: "no-store",
-        });
+        const [studentRes, coursesRes] = await Promise.all([
+          fetch("/api/student", { cache: "no-store" }),
+          fetch("/api/admin/courses", { cache: "no-store" }),
+        ]);
 
-        const data = await response.json();
+        const data = await studentRes.json();
 
-        if (!response.ok) {
+        if (!studentRes.ok) {
           throw new Error(data.error || "Unable to load students.");
         }
 
+        const coursesData = coursesRes.ok ? await coursesRes.json() : null;
+
         if (!cancelled) {
-          setStudents(data.map(formatStudent));
+          setStudents((data as RawStudentRecord[]).map(formatStudent));
+          if (coursesData && Array.isArray(coursesData.courses)) {
+            setAvailableCourses(coursesData.courses);
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -155,7 +188,7 @@ export default function StudentsTable() {
       }
     }
 
-    loadStudents();
+    void loadStudents();
 
     return () => {
       cancelled = true;
@@ -247,6 +280,7 @@ export default function StudentsTable() {
       lecturerGender: String(form.get("lecturerGender")),
       status: String(form.get("status")),
       feeStatus: String(form.get("feeStatus")),
+      attendance: String(form.get("attendance") || "").trim(),
       notes: String(form.get("notes") || "").trim(),
     };
 
@@ -352,9 +386,19 @@ export default function StudentsTable() {
         )
       );
 
+    const matchesCourse =
+      !course ||
+      student.course === course ||
+      student.categoryRegistrations.some((registration) =>
+        registration.enrollments.some(
+          (enrollment) =>
+            enrollment.course.id === course || enrollment.course.name === course
+        )
+      );
+
     return (
       matchesSearch &&
-      (!course || student.course === course) &&
+      matchesCourse &&
       (!statusFilter || student.status === statusFilter) &&
       (!feeFilter || student.fee === feeFilter)
     );
@@ -421,13 +465,13 @@ export default function StudentsTable() {
 
           <select
             className={input}
-            aria-label="Filter by course"
+            aria-label="Filter by subject"
             value={course}
             onChange={(e) => setCourse(e.target.value)}
           >
-            <option value="">All courses</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
+            <option value="">All subjects</option>
+            {availableCourses.map((c) => (
+              <option key={c.id} value={c.name}>
                 {c.name}
               </option>
             ))}
@@ -552,7 +596,7 @@ export default function StudentsTable() {
                             (registration) => (
                               <div key={registration.id}>
                                 <p className="font-semibold">
-                                  {categoryName(registration.category)}
+                                  {getCategoryLabel(registration.category)}
                                 </p>
                                 <p className="text-xs text-gray-500">
                                   {registration.matricNumber}
@@ -603,7 +647,7 @@ export default function StudentsTable() {
                           )}
                         </div>
                       ) : (
-                        <span>{courseName(student.course)}</span>
+                        <span>{student.course}</span>
                       )}
                     </td>
 
@@ -687,7 +731,7 @@ export default function StudentsTable() {
                   Add student
                 </h2>
                 <p className="text-xs text-gray-500">
-                  Enter the student's registration details.
+                  Enter the student&apos;s registration details.
                 </p>
               </div>
 
@@ -753,7 +797,7 @@ export default function StudentsTable() {
               </label>
 
               <label className={labelClass}>
-                Course
+                Subject
                 <select
                   name="course"
                   required
@@ -761,10 +805,10 @@ export default function StudentsTable() {
                   className={`${input} mt-1 w-full`}
                 >
                   <option value="" disabled>
-                    Select a course
+                    Select a subject
                   </option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
+                  {availableCourses.map((c) => (
+                    <option key={c.id} value={c.name}>
                       {c.name}
                     </option>
                   ))}
@@ -863,7 +907,7 @@ export default function StudentsTable() {
 
               <ProfileField
                 label="Course"
-                value={courseName(selectedStudent.course)}
+                value={selectedStudent.course}
               />
 
               <ProfileField
@@ -929,7 +973,7 @@ export default function StudentsTable() {
                     (registration) => (
                       <div key={registration.id}>
                         <p className="font-semibold">
-                          {categoryName(registration.category)}
+                          {getCategoryLabel(registration.category)}
                         </p>
 
                         <p className="mb-2 text-xs text-gray-500">
@@ -1002,7 +1046,7 @@ export default function StudentsTable() {
                   Edit student
                 </h2>
                 <p className="text-xs text-gray-500">
-                  Update this student's information.
+                  Update this student&apos;s information.
                 </p>
               </div>
 
@@ -1074,14 +1118,21 @@ export default function StudentsTable() {
               </label>
 
               <label className={labelClass}>
-                Course
+                Primary subject
                 <select
                   name="course"
                   defaultValue={selectedStudent.course}
                   className={`${input} mt-1 w-full`}
                 >
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
+                  {!availableCourses.some(
+                    (c) => c.name === selectedStudent.course
+                  ) && (
+                    <option value={selectedStudent.course}>
+                      {selectedStudent.course}
+                    </option>
+                  )}
+                  {availableCourses.map((c) => (
+                    <option key={c.id} value={c.name}>
                       {c.name}
                     </option>
                   ))}
@@ -1129,6 +1180,17 @@ export default function StudentsTable() {
                   <option value="DUE">Due</option>
                   <option value="OVERDUE">Overdue</option>
                 </select>
+              </label>
+
+              <label className={labelClass}>
+                Attendance
+                <input
+                  name="attendance"
+                  required
+                  defaultValue={selectedStudent.attendance}
+                  placeholder="e.g. 95% or —"
+                  className={`${input} mt-1 w-full`}
+                />
               </label>
 
               <label className={labelClass}>

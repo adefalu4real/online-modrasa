@@ -10,6 +10,9 @@
  */
 export type * from './models/Student'
 export type * from './models/Course'
+export type * from './models/Announcement'
+export type * from './models/ClassSchedule'
+export type * from './models/ContactMessage'
 export type * from './models/CategoryRegistration'
 export type * from './models/SubjectEnrollment'
 export type * from './commonInputTypes'
