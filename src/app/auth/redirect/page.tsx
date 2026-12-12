@@ -5,9 +5,18 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/auth/admin";
 
-async function AuthRedirectContent(): Promise<React.ReactNode>  {
- 
+type AuthRedirectProps = {
+  searchParams: Promise<{
+    portal?: string;
+  }>;
+};
+
+async function AuthRedirectContent({
+  searchParams,
+}: AuthRedirectProps): Promise<React.ReactNode> {
   await connection();
+
+  const { portal } = await searchParams;
 
   const supabase = await createClient();
 
@@ -20,12 +29,36 @@ async function AuthRedirectContent(): Promise<React.ReactNode>  {
     redirect("/signin");
   }
 
-  if (await isAdmin()) {
+  const admin = await isAdmin();
+
+  // Admin portal
+  if (portal === "admin") {
+    if (!admin) {
+      await supabase.auth.signOut();
+      redirect("/admin/login?error=not_admin");
+    }
+
+    redirect("/dashboard");
+  }
+
+  // Student portal
+  if (portal === "student") {
+    if (admin) {
+      await supabase.auth.signOut();
+      redirect("/student/login?error=not_student");
+    }
+
+    redirect("/student/dashboard");
+  }
+
+  // Backward compatibility for existing sign-in links
+  if (admin) {
     redirect("/dashboard");
   }
 
   redirect("/student/dashboard");
-  return null
+
+  return null;
 }
 
 function RedirectLoading() {
@@ -41,10 +74,12 @@ function RedirectLoading() {
   );
 }
 
-export default function AuthRedirectPage() {
+export default function AuthRedirectPage({
+  searchParams,
+}: AuthRedirectProps) {
   return (
     <Suspense fallback={<RedirectLoading />}>
-      <AuthRedirectContent />
+      <AuthRedirectContent searchParams={searchParams} />
     </Suspense>
   );
 }

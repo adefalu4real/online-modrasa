@@ -76,3 +76,8 @@ export type CategoryRegistration = Prisma.CategoryRegistrationModel
  * 
  */
 export type SubjectEnrollment = Prisma.SubjectEnrollmentModel
+/**
+ * Model Admin
+ * 
+ */
+export type Admin = Prisma.AdminModel

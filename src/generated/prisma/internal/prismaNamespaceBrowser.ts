@@ -57,7 +57,8 @@ export const ModelName = {
   ClassSchedule: 'ClassSchedule',
   ContactMessage: 'ContactMessage',
   CategoryRegistration: 'CategoryRegistration',
-  SubjectEnrollment: 'SubjectEnrollment'
+  SubjectEnrollment: 'SubjectEnrollment',
+  Admin: 'Admin'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -189,6 +190,20 @@ export const SubjectEnrollmentScalarFieldEnum = {
 } as const
 
 export type SubjectEnrollmentScalarFieldEnum = (typeof SubjectEnrollmentScalarFieldEnum)[keyof typeof SubjectEnrollmentScalarFieldEnum]
+
+
+export const AdminScalarFieldEnum = {
+  id: 'id',
+  authUserId: 'authUserId',
+  email: 'email',
+  fullName: 'fullName',
+  role: 'role',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AdminScalarFieldEnum = (typeof AdminScalarFieldEnum)[keyof typeof AdminScalarFieldEnum]
 
 
 export const SortOrder = {

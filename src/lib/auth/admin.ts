@@ -1,5 +1,6 @@
 
 import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/prisma";
 
 export async function isAdmin() {
   const supabase = await createClient();
@@ -9,14 +10,20 @@ export async function isAdmin() {
     error,
   } = await supabase.auth.getUser();
 
+  // Confirm that the user is authenticated and their email is verified.
   if (error || !user || !user.email || !user.email_confirmed_at) {
     return false;
   }
 
-  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
+  // Check whether this authenticated user exists in our admin database.
+  const admin = await prisma.admin.findUnique({
+    where: {
+      authUserId: user.id,
+    },
+    select: {
+      isActive: true,
+    },
+  });
 
-  return adminEmails.includes(user.email.toLowerCase());
+  return admin?.isActive === true;
 }

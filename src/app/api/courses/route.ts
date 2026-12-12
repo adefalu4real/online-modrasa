@@ -1,5 +1,5 @@
 
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CourseCategory } from "@/generated/prisma/client";
 
@@ -7,6 +7,9 @@ const validCategories = Object.values(CourseCategory);
 
 export async function GET(request: Request) {
   try {
+    // Wait for an incoming request before accessing request.url.
+    await connection();
+
     const { searchParams } = new URL(request.url);
     const categoryParam = searchParams.get("category");
 

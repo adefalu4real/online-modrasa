@@ -1,15 +1,16 @@
 
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-
 
 const BUCKET = "student-passports";
 
 export async function GET() {
   try {
+    // Wait for an incoming request before accessing cookies.
+    await connection();
+
     // Only administrators can access this endpoint.
     if (!(await isAdmin())) {
       return NextResponse.json(
